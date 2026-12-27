@@ -9,6 +9,8 @@ public interface IDialogoArchivos
     string? SeleccionarImagenFondo();
     string? SeleccionarVideoFondo();
     string? GuardarCapturaImagen(string nombreSugerido);
+    string? SeleccionarVideoEntrada();
+    string? GuardarVideoProcesado(string nombreSugerido, string? carpetaInicial = null);
 }
 
 public sealed class DialogoArchivosWindows : IDialogoArchivos
@@ -56,6 +58,37 @@ public sealed class DialogoArchivosWindows : IDialogoArchivos
             DefaultExt = ".png",
             FileName = nombreSugerido,
             InitialDirectory = Directory.Exists(carpetaImagenes) ? carpetaImagenes : string.Empty
+        };
+
+        return dialogo.ShowDialog() == true ? dialogo.FileName : null;
+    }
+
+    public string? SeleccionarVideoEntrada()
+    {
+        var carpetaVideos = Environment.GetFolderPath(Environment.SpecialFolder.MyVideos);
+        var dialogo = new OpenFileDialog
+        {
+            Title = "Seleccionar video MP4 para procesar",
+            Filter = "Videos (*.mp4;*.mkv;*.mov;*.avi)|*.mp4;*.mkv;*.mov;*.avi",
+            InitialDirectory = Directory.Exists(carpetaVideos) ? carpetaVideos : string.Empty
+        };
+
+        return dialogo.ShowDialog() == true ? dialogo.FileName : null;
+    }
+
+    public string? GuardarVideoProcesado(string nombreSugerido, string? carpetaInicial = null)
+    {
+        var carpeta = !string.IsNullOrWhiteSpace(carpetaInicial) && Directory.Exists(carpetaInicial)
+            ? carpetaInicial
+            : Environment.GetFolderPath(Environment.SpecialFolder.MyVideos);
+
+        var dialogo = new SaveFileDialog
+        {
+            Title = "Guardar video procesado",
+            Filter = "Video MP4 (*.mp4)|*.mp4",
+            DefaultExt = ".mp4",
+            FileName = nombreSugerido,
+            InitialDirectory = Directory.Exists(carpeta) ? carpeta : string.Empty
         };
 
         return dialogo.ShowDialog() == true ? dialogo.FileName : null;
