@@ -492,3 +492,12 @@ $RECYCLE.BIN/
 *.mkv
 *.wav
 
+
+# Artefactos de compilación C++
+x64/
+Win32/
+*.tlog
+*.obj
+*.pdb
+*.ipdb
+*.iobj
