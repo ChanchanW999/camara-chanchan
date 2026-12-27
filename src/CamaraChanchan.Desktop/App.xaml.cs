@@ -6,6 +6,7 @@ using CamaraChanchan.Infrastructure.Persistence;
 using CamaraChanchan.Infrastructure.Telemetry;
 using CamaraChanchan.Video.AI;
 using CamaraChanchan.Video.Capture;
+using CamaraChanchan.Video.Files;
 using CamaraChanchan.Video.Pipeline;
 using CamaraChanchan.Video.VirtualCamera;
 using Microsoft.Extensions.DependencyInjection;
@@ -25,11 +26,12 @@ public partial class App : Application
 
     private static void ConfigureServices(IServiceCollection services)
     {
-        // Servicios de video, IA, cámara virtual e infraestructura
+        // Servicios de video, IA, cámara virtual, archivos e infraestructura
         services.AddSingleton<ICapturadorCamara, OpenCvCapturadorCamara>();
         services.AddSingleton<ISegmentadorFondo, OnnxDirectMlSegmentadorFondo>();
         services.AddSingleton<IPipelineVideo, MotorPipelineVideo>();
         services.AddSingleton<ISalidaCamaraVirtual, SalidaCamaraVirtualWindows>();
+        services.AddSingleton<IProcesadorArchivoVideo, ProcesadorArchivoMp4>();
         services.AddSingleton<IMonitorGpu, WindowsGpuMonitor>();
         services.AddSingleton<IAlmacenPerfil, AlmacenPerfilJson>();
         services.AddSingleton<IDialogoArchivos, DialogoArchivosWindows>();
@@ -51,11 +53,9 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
-        // Guardar perfil y cancelar cualquier reconexión activa antes de cerrar
         var vm = _serviceProvider.GetService<MainViewModel>();
         vm?.PrepararCierre();
 
-        // Detener primero los hilos productores y la salida virtual antes de liberar memoria nativa
         _serviceProvider.GetService<ICapturadorCamara>()?.DetenerAsync().GetAwaiter().GetResult();
         _serviceProvider.GetService<ISalidaCamaraVirtual>()?.Detener();
         _serviceProvider.GetService<IMonitorGpu>()?.Detener();

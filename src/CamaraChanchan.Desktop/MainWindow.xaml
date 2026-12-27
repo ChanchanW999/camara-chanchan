@@ -41,6 +41,16 @@
                 </DataTrigger>
             </Style.Triggers>
         </Style>
+
+        <Style x:Key="NavArchivosStyle" TargetType="Button" BasedOn="{StaticResource NavRailButtonStyle}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding EsSeccionArchivos}" Value="True">
+                    <Setter Property="Background" Value="#143D37" />
+                    <Setter Property="BorderBrush" Value="#1F5E54" />
+                    <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
     </Window.Resources>
 
     <Grid>
@@ -274,28 +284,34 @@
                         </Button>
                     </Grid>
 
-                    <!-- Módulos planificados -->
-                    <Border Width="56"
-                            Height="54"
-                            CornerRadius="12"
-                            Background="Transparent"
-                            Opacity="0.4"
-                            Margin="0,0,0,8"
-                            ToolTip="Procesador MP4 (siguiente rama)">
-                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-                            <TextBlock Text="&#xE714;"
-                                       FontFamily="Segoe Fluent Icons"
-                                       FontSize="18"
-                                       Foreground="{StaticResource TextSecondaryBrush}"
-                                       HorizontalAlignment="Center" />
-                            <TextBlock Text="Archivos"
-                                       FontSize="10"
-                                       Foreground="{StaticResource TextSecondaryBrush}"
-                                       Margin="0,3,0,0"
-                                       HorizontalAlignment="Center" />
-                        </StackPanel>
-                    </Border>
+                    <!-- Botón Archivos (Procesador MP4) -->
+                    <Grid Margin="0,0,0,10">
+                        <Border Width="3"
+                                Height="30"
+                                CornerRadius="2"
+                                Background="{StaticResource AccentBrush}"
+                                HorizontalAlignment="Left"
+                                VerticalAlignment="Center"
+                                Visibility="{Binding EsSeccionArchivos, Converter={StaticResource BoolToVis}}" />
+                        <Button Style="{StaticResource NavArchivosStyle}"
+                                Command="{Binding CambiarSeccionCommand}"
+                                CommandParameter="Archivos"
+                                ToolTip="Procesador de archivos MP4">
+                            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                                <TextBlock Text="&#xE714;"
+                                           FontFamily="Segoe Fluent Icons"
+                                           FontSize="18"
+                                           HorizontalAlignment="Center" />
+                                <TextBlock Text="Archivos"
+                                           FontSize="10"
+                                           FontWeight="SemiBold"
+                                           Margin="0,3,0,0"
+                                           HorizontalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                    </Grid>
 
+                    <!-- Módulo planificado v1.1 -->
                     <Border Width="56"
                             Height="54"
                             CornerRadius="12"
@@ -799,6 +815,149 @@
                                                     Content="Quitar"
                                                     FontSize="11" />
                                         </Grid>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+
+                            <!-- SECCIÓN C: PROCESADOR DE ARCHIVOS MP4 -->
+                            <StackPanel Visibility="{Binding EsSeccionArchivos, Converter={StaticResource BoolToVis}}">
+                                <TextBlock Text="Procesador de archivos MP4"
+                                           FontSize="16"
+                                           FontWeight="Bold"
+                                           Margin="0,0,0,14" />
+
+                                <!-- Tarjeta: Origen y destino -->
+                                <Border Style="{StaticResource StudioCardStyle}" Margin="0,0,0,12">
+                                    <StackPanel>
+                                        <TextBlock Text="VIDEO DE ENTRADA" Style="{StaticResource SectionLabelStyle}" />
+                                        <Button Style="{StaticResource SecondaryButtonStyle}"
+                                                Command="{Binding SeleccionarVideoEntradaCommand}"
+                                                Margin="0,0,0,6">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="&#xE8E5;"
+                                                           FontFamily="Segoe Fluent Icons"
+                                                           FontSize="13"
+                                                           VerticalAlignment="Center"
+                                                           Margin="0,0,7,0" />
+                                                <TextBlock Text="Elegir video MP4" VerticalAlignment="Center" />
+                                            </StackPanel>
+                                        </Button>
+                                        <TextBlock Text="{Binding NombreVideoEntrada}"
+                                                   FontSize="11.5"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   Foreground="{StaticResource TextSecondaryBrush}"
+                                                   ToolTip="{Binding RutaVideoEntrada}"
+                                                   Margin="0,0,0,12" />
+
+                                        <TextBlock Text="ARCHIVO DE SALIDA" Style="{StaticResource SectionLabelStyle}" />
+                                        <Button Style="{StaticResource SecondaryButtonStyle}"
+                                                Command="{Binding SeleccionarVideoSalidaCommand}"
+                                                Margin="0,0,0,6">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="&#xE74E;"
+                                                           FontFamily="Segoe Fluent Icons"
+                                                           FontSize="13"
+                                                           VerticalAlignment="Center"
+                                                           Margin="0,0,7,0" />
+                                                <TextBlock Text="Cambiar destino (.mp4)" VerticalAlignment="Center" />
+                                            </StackPanel>
+                                        </Button>
+                                        <TextBlock Text="{Binding NombreVideoSalida}"
+                                                   FontSize="11.5"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   Foreground="{StaticResource TextSecondaryBrush}"
+                                                   ToolTip="{Binding RutaVideoSalida}"
+                                                   Margin="0,0,0,12" />
+
+                                        <Border Background="{StaticResource BgAppBrush}"
+                                                BorderBrush="{StaticResource BorderSubtleBrush}"
+                                                BorderThickness="1"
+                                                CornerRadius="8"
+                                                Padding="10,7">
+                                            <TextBlock Text="{Binding EstadoMotorAudioMp4}"
+                                                       TextWrapping="Wrap"
+                                                       FontSize="11"
+                                                       Foreground="#38BDF8" />
+                                        </Border>
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- Tarjeta: Cadena de efectos a aplicar -->
+                                <Border Style="{StaticResource StudioCardStyle}" Margin="0,0,0,12">
+                                    <StackPanel>
+                                        <TextBlock Text="EFECTOS QUE SE APLICARÁN" Style="{StaticResource SectionLabelStyle}" />
+                                        <TextBlock Text="{Binding ResumenEfectosArchivo}"
+                                                   TextWrapping="Wrap"
+                                                   FontSize="12"
+                                                   Foreground="{StaticResource TextPrimaryBrush}"
+                                                   Margin="0,0,0,10" />
+                                        <Button Style="{StaticResource SecondaryButtonStyle}"
+                                                Command="{Binding CambiarSeccionCommand}"
+                                                CommandParameter="Efectos"
+                                                Content="Ajustar efectos e IA" />
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- Tarjeta: Exportación y progreso -->
+                                <Border Style="{StaticResource StudioCardStyle}" Margin="0,0,0,12">
+                                    <StackPanel>
+                                        <TextBlock Text="EXPORTACIÓN" Style="{StaticResource SectionLabelStyle}" />
+
+                                        <Grid Margin="0,0,0,6">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Grid.Column="0"
+                                                       Text="Progreso"
+                                                       FontSize="12"
+                                                       Foreground="{StaticResource TextSecondaryBrush}" />
+                                            <TextBlock Grid.Column="1"
+                                                       Text="{Binding ProgresoArchivo, StringFormat={}{0:0}%}"
+                                                       FontSize="12"
+                                                       FontWeight="SemiBold"
+                                                       Foreground="{StaticResource AccentBrush}" />
+                                        </Grid>
+
+                                        <ProgressBar Minimum="0"
+                                                     Maximum="100"
+                                                     Value="{Binding ProgresoArchivo}"
+                                                     Height="8"
+                                                     Background="{StaticResource BgAppBrush}"
+                                                     Foreground="{StaticResource AccentBrush}"
+                                                     BorderThickness="0"
+                                                     Margin="0,0,0,10" />
+
+                                        <TextBlock Text="{Binding EstadoArchivo}"
+                                                   TextWrapping="Wrap"
+                                                   FontSize="11.5"
+                                                   Foreground="{StaticResource TextSecondaryBrush}"
+                                                   Margin="0,0,0,12" />
+
+                                        <Button Style="{StaticResource PrimaryButtonStyle}"
+                                                Command="{Binding ProcesarVideoArchivoCommand}"
+                                                IsEnabled="{Binding PuedeProcesarArchivo}"
+                                                Margin="0,0,0,8">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="&#xE768;"
+                                                           FontFamily="Segoe Fluent Icons"
+                                                           FontSize="13"
+                                                           VerticalAlignment="Center"
+                                                           Margin="0,0,8,0" />
+                                                <TextBlock Text="Procesar video MP4" VerticalAlignment="Center" />
+                                            </StackPanel>
+                                        </Button>
+
+                                        <Button Style="{StaticResource SecondaryButtonStyle}"
+                                                Command="{Binding CancelarProcesoArchivoCommand}"
+                                                Visibility="{Binding ProcesandoArchivo, Converter={StaticResource BoolToVis}}"
+                                                Content="Cancelar procesamiento"
+                                                Margin="0,0,0,8" />
+
+                                        <Button Style="{StaticResource SecondaryButtonStyle}"
+                                                Command="{Binding AbrirCarpetaSalidaArchivoCommand}"
+                                                Visibility="{Binding ArchivoExportadoListo, Converter={StaticResource BoolToVis}}"
+                                                Content="Abrir en el Explorador" />
                                     </StackPanel>
                                 </Border>
                             </StackPanel>

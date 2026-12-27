@@ -1,4 +1,5 @@
 ﻿using System.Collections.ObjectModel;
+using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Media;
@@ -24,6 +25,7 @@ public partial class MainViewModel : ObservableObject
     private readonly IPipelineVideo _pipeline;
     private readonly ISegmentadorFondo _segmentador;
     private readonly ISalidaCamaraVirtual _salidaVirtual;
+    private readonly IProcesadorArchivoVideo _procesadorArchivo;
     private readonly IMonitorGpu _monitorGpu;
     private readonly IAlmacenPerfil _almacenPerfil;
     private readonly IDialogoArchivos _dialogoArchivos;
@@ -44,6 +46,7 @@ public partial class MainViewModel : ObservableObject
     private string? _nombreCamaraReconexion;
     private int _indiceCamaraReconexion;
     private CancellationTokenSource? _reconexionCts;
+    private CancellationTokenSource? _procesoArchivoCts;
 
     public IReadOnlyList<OpcionPerfilModelo> PerfilesModelo { get; } =
     [
@@ -68,6 +71,7 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(EsSeccionCamara))]
     [NotifyPropertyChangedFor(nameof(EsSeccionEfectos))]
+    [NotifyPropertyChangedFor(nameof(EsSeccionArchivos))]
     private string _seccionActiva = "Camara";
 
     [ObservableProperty]
@@ -123,13 +127,16 @@ public partial class MainViewModel : ObservableObject
 
     // Controles de Suavizado de piel
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ResumenEfectosArchivo))]
     private bool _suavizadoPielActivo;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ResumenEfectosArchivo))]
     private int _intensidadSuavizado = 45;
 
     // Controles de Reemplazo de fondo IA
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ResumenEfectosArchivo))]
     private bool _reemplazoFondoActivo;
 
     [ObservableProperty]
@@ -154,7 +161,39 @@ public partial class MainViewModel : ObservableObject
     private string? _rutaFondoSeleccionado;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ResumenEfectosArchivo))]
     private string _nombreFondoActual = "Ningún fondo seleccionado";
+
+    // Controles de Procesador de Archivos MP4
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PuedeProcesarArchivo))]
+    private string? _rutaVideoEntrada;
+
+    [ObservableProperty]
+    private string _nombreVideoEntrada = "Ningún archivo seleccionado";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PuedeProcesarArchivo))]
+    private string? _rutaVideoSalida;
+
+    [ObservableProperty]
+    private string _nombreVideoSalida = "Se generará junto al archivo original";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PuedeProcesarArchivo))]
+    private bool _procesandoArchivo;
+
+    [ObservableProperty]
+    private double _progresoArchivo;
+
+    [ObservableProperty]
+    private string _estadoArchivo = "Listo para procesar un video MP4";
+
+    [ObservableProperty]
+    private string _estadoMotorAudioMp4 = string.Empty;
+
+    [ObservableProperty]
+    private bool _archivoExportadoListo;
 
     public ObservableCollection<DispositivoCamara> Camaras { get; } = [];
     public IReadOnlyList<ConfiguracionVideo> Resoluciones => ConfiguracionVideo.PresetsPredeterminados;
@@ -168,12 +207,36 @@ public partial class MainViewModel : ObservableObject
     public double EscalaEspejoX => ModoEspejo ? -1.0 : 1.0;
     public bool EsSeccionCamara => SeccionActiva == "Camara";
     public bool EsSeccionEfectos => SeccionActiva == "Efectos";
+    public bool EsSeccionArchivos => SeccionActiva == "Archivos";
+
+    public bool PuedeProcesarArchivo =>
+        !ProcesandoArchivo &&
+        !string.IsNullOrWhiteSpace(RutaVideoEntrada) &&
+        !string.IsNullOrWhiteSpace(RutaVideoSalida);
+
+    public string ResumenEfectosArchivo
+    {
+        get
+        {
+            var activos = new List<string>();
+            if (SuavizadoPielActivo && IntensidadSuavizado > 0)
+                activos.Add($"Suavizado de piel ({IntensidadSuavizado}%)");
+
+            if (ReemplazoFondoActivo && TipoFondoSeleccionado != TipoFondo.Ninguno && !string.IsNullOrWhiteSpace(RutaFondoSeleccionado))
+                activos.Add($"Fondo virtual ({NombreFondoActual})");
+
+            return activos.Count == 0
+                ? "Sin efectos activos — Actívalos primero en la pestaña Efectos"
+                : string.Join(" · ", activos);
+        }
+    }
 
     public MainViewModel(
         ICapturadorCamara capturador,
         IPipelineVideo pipeline,
         ISegmentadorFondo segmentador,
         ISalidaCamaraVirtual salidaVirtual,
+        IProcesadorArchivoVideo procesadorArchivo,
         IMonitorGpu monitorGpu,
         IAlmacenPerfil almacenPerfil,
         IDialogoArchivos dialogoArchivos)
@@ -182,6 +245,7 @@ public partial class MainViewModel : ObservableObject
         _pipeline = pipeline;
         _segmentador = segmentador;
         _salidaVirtual = salidaVirtual;
+        _procesadorArchivo = procesadorArchivo;
         _monitorGpu = monitorGpu;
         _almacenPerfil = almacenPerfil;
         _dialogoArchivos = dialogoArchivos;
@@ -206,6 +270,7 @@ public partial class MainViewModel : ObservableObject
         _monitorGpu.TelemetriaActualizada += OnTelemetriaGpuActualizada;
         _monitorGpu.Iniciar();
 
+        ActualizarEstadoFfmpeg();
         RefrescarCamaras();
         CargarPerfilGuardado();
         SincronizarEfectos();
@@ -215,6 +280,7 @@ public partial class MainViewModel : ObservableObject
     {
         _usuarioDetuvoManualmente = true;
         CancelarReconexion();
+        CancelarProcesoArchivo();
         _timerGuardadoPerfil.Stop();
         GuardarPerfilInmediato();
     }
@@ -286,6 +352,13 @@ public partial class MainViewModel : ObservableObject
         ProgramarGuardadoPerfil();
     }
 
+    private void ActualizarEstadoFfmpeg()
+    {
+        EstadoMotorAudioMp4 = _procesadorArchivo.FfmpegDisponible
+            ? "FFmpeg detectado · Exporta H.264 conservando audio original"
+            : "FFmpeg no detectado · Exportará solo video (instala FFmpeg para audio)";
+    }
+
     private void CargarPerfilGuardado()
     {
         _cargandoPerfil = true;
@@ -329,7 +402,6 @@ public partial class MainViewModel : ObservableObject
                 }
             }
 
-            // Cargar modelo IA guardado o autocargar desde models\
             var modeloCargado = false;
             if (!string.IsNullOrWhiteSpace(perfil.RutaModeloIa) && File.Exists(perfil.RutaModeloIa))
             {
@@ -342,7 +414,6 @@ public partial class MainViewModel : ObservableObject
                 IntentarAutocargarModelo();
             }
 
-            // Restaurar fondo si el archivo sigue existiendo en disco
             if (perfil.TipoFondo != TipoFondo.Ninguno &&
                 !string.IsNullOrWhiteSpace(perfil.RutaFondo) &&
                 File.Exists(perfil.RutaFondo))
@@ -403,18 +474,21 @@ public partial class MainViewModel : ObservableObject
         _almacenPerfil.Guardar(perfil);
     }
 
+    private ConfiguracionEfectos ConstruirConfiguracionEfectos() => new()
+    {
+        SuavizadoPielActivo = SuavizadoPielActivo,
+        IntensidadSuavizado = IntensidadSuavizado,
+        ReemplazoFondoActivo = ReemplazoFondoActivo,
+        TipoFondo = TipoFondoSeleccionado,
+        RutaFondo = RutaFondoSeleccionado,
+        UmbralRecorte = UmbralRecorte,
+        SuavizadoBorde = SuavizadoBorde
+    };
+
     private void SincronizarEfectos()
     {
-        _pipeline.ActualizarConfiguracion(new ConfiguracionEfectos
-        {
-            SuavizadoPielActivo = SuavizadoPielActivo,
-            IntensidadSuavizado = IntensidadSuavizado,
-            ReemplazoFondoActivo = ReemplazoFondoActivo,
-            TipoFondo = TipoFondoSeleccionado,
-            RutaFondo = RutaFondoSeleccionado,
-            UmbralRecorte = UmbralRecorte,
-            SuavizadoBorde = SuavizadoBorde
-        });
+        _pipeline.ActualizarConfiguracion(ConstruirConfiguracionEfectos());
+        OnPropertyChanged(nameof(ResumenEfectosArchivo));
     }
 
     private void IntentarAutocargarModelo()
@@ -532,6 +606,133 @@ public partial class MainViewModel : ObservableObject
         ProgramarGuardadoPerfil();
     }
 
+    // Comandos del Procesador de Archivos MP4
+    [RelayCommand]
+    private void SeleccionarVideoEntrada()
+    {
+        var ruta = _dialogoArchivos.SeleccionarVideoEntrada();
+        if (string.IsNullOrWhiteSpace(ruta))
+            return;
+
+        RutaVideoEntrada = ruta;
+        NombreVideoEntrada = Path.GetFileName(ruta);
+        ArchivoExportadoListo = false;
+        ProgresoArchivo = 0;
+
+        var carpeta = Path.GetDirectoryName(ruta) ?? string.Empty;
+        var baseNombre = Path.GetFileNameWithoutExtension(ruta);
+        var salidaSugerida = Path.Combine(carpeta, $"{baseNombre}_chanchan.mp4");
+
+        RutaVideoSalida = salidaSugerida;
+        NombreVideoSalida = Path.GetFileName(salidaSugerida);
+        EstadoArchivo = "Archivo cargado — Listo para procesar";
+        ActualizarEstadoFfmpeg();
+    }
+
+    [RelayCommand]
+    private void SeleccionarVideoSalida()
+    {
+        var sugerido = !string.IsNullOrWhiteSpace(RutaVideoSalida)
+            ? Path.GetFileName(RutaVideoSalida)
+            : "video_chanchan.mp4";
+
+        var carpeta = !string.IsNullOrWhiteSpace(RutaVideoEntrada)
+            ? Path.GetDirectoryName(RutaVideoEntrada)
+            : null;
+
+        var ruta = _dialogoArchivos.GuardarVideoProcesado(sugerido, carpeta);
+        if (string.IsNullOrWhiteSpace(ruta))
+            return;
+
+        RutaVideoSalida = ruta;
+        NombreVideoSalida = Path.GetFileName(ruta);
+    }
+
+    [RelayCommand]
+    private async Task ProcesarVideoArchivoAsync()
+    {
+        if (!PuedeProcesarArchivo || RutaVideoEntrada is null || RutaVideoSalida is null)
+            return;
+
+        ActualizarEstadoFfmpeg();
+        ArchivoExportadoListo = false;
+        ProcesandoArchivo = true;
+        ProgresoArchivo = 0;
+        EstadoArchivo = "Iniciando procesamiento de video...";
+        EstadoSistema = $"Procesando archivo: {NombreVideoEntrada}";
+
+        _procesoArchivoCts?.Dispose();
+        _procesoArchivoCts = new CancellationTokenSource();
+
+        var progreso = new Progress<ProgresoProcesamientoVideo>(p =>
+        {
+            ProgresoArchivo = p.Porcentaje;
+            EstadoArchivo = p.Mensaje;
+        });
+
+        try
+        {
+            var resultado = await _procesadorArchivo.ProcesarAsync(
+                RutaVideoEntrada,
+                RutaVideoSalida,
+                ConstruirConfiguracionEfectos(),
+                progreso,
+                _procesoArchivoCts.Token);
+
+            EstadoArchivo = resultado.Mensaje;
+            EstadoSistema = resultado.Mensaje;
+            ArchivoExportadoListo = resultado.Exito && File.Exists(resultado.RutaSalida);
+            if (resultado.Exito)
+            {
+                ProgresoArchivo = 100;
+            }
+        }
+        finally
+        {
+            ProcesandoArchivo = false;
+            _procesoArchivoCts?.Dispose();
+            _procesoArchivoCts = null;
+        }
+    }
+
+    [RelayCommand]
+    private void CancelarProcesoArchivo()
+    {
+        if (_procesoArchivoCts is null)
+            return;
+
+        try
+        {
+            EstadoArchivo = "Cancelando procesamiento...";
+            _procesoArchivoCts.Cancel();
+        }
+        catch
+        {
+            // Ignorar si ya fue cancelado.
+        }
+    }
+
+    [RelayCommand]
+    private void AbrirCarpetaSalidaArchivo()
+    {
+        if (string.IsNullOrWhiteSpace(RutaVideoSalida) || !File.Exists(RutaVideoSalida))
+            return;
+
+        try
+        {
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = "explorer.exe",
+                Arguments = $"/select,\"{RutaVideoSalida}\"",
+                UseShellExecute = true
+            });
+        }
+        catch (Exception ex)
+        {
+            EstadoArchivo = $"No se pudo abrir la carpeta: {ex.Message}";
+        }
+    }
+
     [RelayCommand]
     private void CapturarFoto()
     {
@@ -593,6 +794,10 @@ public partial class MainViewModel : ObservableObject
     private void CambiarSeccion(string seccion)
     {
         SeccionActiva = seccion;
+        if (seccion == "Archivos")
+        {
+            ActualizarEstadoFfmpeg();
+        }
     }
 
     [RelayCommand]
@@ -758,7 +963,6 @@ public partial class MainViewModel : ObservableObject
     {
         var cuadroFinal = _pipeline.Procesar(fotograma);
 
-        // La cámara virtual siempre recibe la señal procesada completa (sin comparador ni espejo)
         if (_salidaVirtual.EstaActiva)
         {
             _salidaVirtual.PublicarFotograma(cuadroFinal);
@@ -828,8 +1032,6 @@ public partial class MainViewModel : ObservableObject
         var bytesIzquierda = Math.Clamp(corteX, 0, ancho) * 3;
         var bytesDerecha = Math.Max(0, (ancho * 3) - bytesIzquierda);
 
-        // Si no hay espejo: izquierda = original, derecha = procesado.
-        // Si hay espejo (ScaleX = -1): derecha del buffer se ve a la izquierda en pantalla (original).
         var fuenteIzquierda = espejoHorizontal ? procesado : original;
         var fuenteDerecha = espejoHorizontal ? original : procesado;
 
@@ -849,7 +1051,6 @@ public partial class MainViewModel : ObservableObject
                 Buffer.BlockCopy(fuenteDerecha, inicioFila + bytesIzquierda, destino, inicioFila + bytesIzquierda, bytesDerecha);
             }
 
-            // Línea divisoria verde esmeralda (#10B981 en formato BGR: 129, 185, 16)
             for (var dx = -1; dx <= 1; dx++)
             {
                 var idx = inicioFila + ((lineaX + dx) * 3);
