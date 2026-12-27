@@ -23,4 +23,11 @@ public sealed record PerfilUsuario
 
     public string? RutaModeloIa { get; init; }
     public PerfilModeloIa PerfilModeloIa { get; init; } = PerfilModeloIa.Automatico;
+
+    // Atajos globales y automatización local
+    public bool AtajosGlobalesActivos { get; init; } = true;
+    public Dictionary<string, string>? AtajosGlobales { get; init; }
+
+    public bool ApiLocalActiva { get; init; }
+    public int PuertoApiLocal { get; init; } = 48123;
 }

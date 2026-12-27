@@ -21,6 +21,12 @@ public sealed record OpcionPerfilModelo(PerfilModeloIa Perfil, string Nombre)
 
 public partial class MainViewModel : ObservableObject
 {
+    private const string AtajoFondoDefecto = "Ctrl+Alt+F";
+    private const string AtajoPielDefecto = "Ctrl+Alt+P";
+    private const string AtajoVcamDefecto = "Ctrl+Alt+V";
+    private const string AtajoComparadorDefecto = "Ctrl+Alt+C";
+    private const string AtajoCapturaDefecto = "Ctrl+Alt+S";
+
     private readonly ICapturadorCamara _capturador;
     private readonly IPipelineVideo _pipeline;
     private readonly ISegmentadorFondo _segmentador;
@@ -28,6 +34,8 @@ public partial class MainViewModel : ObservableObject
     private readonly IProcesadorArchivoVideo _procesadorArchivo;
     private readonly IMonitorGpu _monitorGpu;
     private readonly IAlmacenPerfil _almacenPerfil;
+    private readonly IGestorAtajosGlobales _gestorAtajos;
+    private readonly IServidorAutomatizacionLocal _servidorApi;
     private readonly IDialogoArchivos _dialogoArchivos;
     private readonly DispatcherTimer _timerGuardadoPerfil;
     private readonly Lock _bufferLock = new();
@@ -72,6 +80,7 @@ public partial class MainViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(EsSeccionCamara))]
     [NotifyPropertyChangedFor(nameof(EsSeccionEfectos))]
     [NotifyPropertyChangedFor(nameof(EsSeccionArchivos))]
+    [NotifyPropertyChangedFor(nameof(EsSeccionSistema))]
     private string _seccionActiva = "Camara";
 
     [ObservableProperty]
@@ -195,6 +204,40 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty]
     private bool _archivoExportadoListo;
 
+    // Controles de Atajos Globales y Automatización Local
+    [ObservableProperty]
+    private bool _atajosGlobalesActivos = true;
+
+    [ObservableProperty]
+    private string _estadoAtajosGlobales = "Esperando inicialización de ventana...";
+
+    [ObservableProperty]
+    private string _atajoFondo = AtajoFondoDefecto;
+
+    [ObservableProperty]
+    private string _atajoPiel = AtajoPielDefecto;
+
+    [ObservableProperty]
+    private string _atajoCamaraVirtual = AtajoVcamDefecto;
+
+    [ObservableProperty]
+    private string _atajoComparador = AtajoComparadorDefecto;
+
+    [ObservableProperty]
+    private string _atajoCaptura = AtajoCapturaDefecto;
+
+    [ObservableProperty]
+    private bool _apiLocalActiva;
+
+    [ObservableProperty]
+    private int _puertoApiLocal = 48123;
+
+    [ObservableProperty]
+    private string _estadoApiLocal = "API local apagada";
+
+    [ObservableProperty]
+    private string _urlApiLocal = "http://127.0.0.1:48123";
+
     public ObservableCollection<DispositivoCamara> Camaras { get; } = [];
     public IReadOnlyList<ConfiguracionVideo> Resoluciones => ConfiguracionVideo.PresetsPredeterminados;
 
@@ -208,6 +251,7 @@ public partial class MainViewModel : ObservableObject
     public bool EsSeccionCamara => SeccionActiva == "Camara";
     public bool EsSeccionEfectos => SeccionActiva == "Efectos";
     public bool EsSeccionArchivos => SeccionActiva == "Archivos";
+    public bool EsSeccionSistema => SeccionActiva == "Sistema";
 
     public bool PuedeProcesarArchivo =>
         !ProcesandoArchivo &&
@@ -239,6 +283,8 @@ public partial class MainViewModel : ObservableObject
         IProcesadorArchivoVideo procesadorArchivo,
         IMonitorGpu monitorGpu,
         IAlmacenPerfil almacenPerfil,
+        IGestorAtajosGlobales gestorAtajos,
+        IServidorAutomatizacionLocal servidorApi,
         IDialogoArchivos dialogoArchivos)
     {
         _capturador = capturador;
@@ -248,6 +294,8 @@ public partial class MainViewModel : ObservableObject
         _procesadorArchivo = procesadorArchivo;
         _monitorGpu = monitorGpu;
         _almacenPerfil = almacenPerfil;
+        _gestorAtajos = gestorAtajos;
+        _servidorApi = servidorApi;
         _dialogoArchivos = dialogoArchivos;
         _perfilModeloSeleccionado = PerfilesModelo[0];
 
@@ -266,6 +314,8 @@ public partial class MainViewModel : ObservableObject
         _capturador.FpsActualizado += OnFpsActualizado;
 
         _salidaVirtual.EstadoCambiado += OnEstadoCamaraVirtualCambiado;
+        _gestorAtajos.AtajoPresionado += OnAtajoGlobalPresionado;
+        _servidorApi.EstadoCambiado += OnEstadoApiLocalCambiado;
 
         _monitorGpu.TelemetriaActualizada += OnTelemetriaGpuActualizada;
         _monitorGpu.Iniciar();
@@ -274,6 +324,23 @@ public partial class MainViewModel : ObservableObject
         RefrescarCamaras();
         CargarPerfilGuardado();
         SincronizarEfectos();
+
+        if (ApiLocalActiva)
+        {
+            IniciarOActualizarApiLocal();
+        }
+    }
+
+    public void InicializarAtajosGlobales()
+    {
+        if (AtajosGlobalesActivos)
+        {
+            AplicarAtajosGlobalesInterno(guardarPerfil: false);
+        }
+        else
+        {
+            EstadoAtajosGlobales = "Atajos globales desactivados";
+        }
     }
 
     public void PrepararCierre()
@@ -281,6 +348,8 @@ public partial class MainViewModel : ObservableObject
         _usuarioDetuvoManualmente = true;
         CancelarReconexion();
         CancelarProcesoArchivo();
+        _gestorAtajos.LiberarAtajos();
+        _servidorApi.Detener();
         _timerGuardadoPerfil.Stop();
         GuardarPerfilInmediato();
     }
@@ -352,6 +421,54 @@ public partial class MainViewModel : ObservableObject
         ProgramarGuardadoPerfil();
     }
 
+    partial void OnAtajosGlobalesActivosChanged(bool value)
+    {
+        if (_cargandoPerfil)
+            return;
+
+        if (value)
+        {
+            AplicarAtajosGlobalesInterno(guardarPerfil: true);
+        }
+        else
+        {
+            _gestorAtajos.LiberarAtajos();
+            EstadoAtajosGlobales = "Atajos globales desactivados";
+            ProgramarGuardadoPerfil();
+        }
+    }
+
+    partial void OnApiLocalActivaChanged(bool value)
+    {
+        if (_cargandoPerfil)
+            return;
+
+        if (value)
+        {
+            if (!IniciarOActualizarApiLocal())
+            {
+                ApiLocalActiva = false;
+            }
+        }
+        else
+        {
+            _servidorApi.Detener();
+            EstadoApiLocal = "API local apagada";
+        }
+
+        ProgramarGuardadoPerfil();
+    }
+
+    private bool IniciarOActualizarApiLocal()
+    {
+        var puerto = Math.Clamp(PuertoApiLocal, 1024, 65535);
+        PuertoApiLocal = puerto;
+
+        var ok = _servidorApi.Iniciar(puerto, CapturarEstadoAutomatizacion, EjecutarComandoAutomatizacionAsync);
+        UrlApiLocal = _servidorApi.UrlBase;
+        return ok;
+    }
+
     private void ActualizarEstadoFfmpeg()
     {
         EstadoMotorAudioMp4 = _procesadorArchivo.FfmpegDisponible
@@ -372,6 +489,25 @@ public partial class MainViewModel : ObservableObject
             IntensidadSuavizado = Math.Clamp(perfil.IntensidadSuavizado, 0, 100);
             UmbralRecorte = Math.Clamp(perfil.UmbralRecorte, 0, 100);
             SuavizadoBorde = Math.Clamp(perfil.SuavizadoBorde, 0, 100);
+
+            AtajosGlobalesActivos = perfil.AtajosGlobalesActivos;
+            if (perfil.AtajosGlobales is not null)
+            {
+                if (perfil.AtajosGlobales.TryGetValue(nameof(AccionAtajoGlobal.AlternarFondoVirtual), out var aFondo))
+                    AtajoFondo = aFondo;
+                if (perfil.AtajosGlobales.TryGetValue(nameof(AccionAtajoGlobal.AlternarSuavizadoPiel), out var aPiel))
+                    AtajoPiel = aPiel;
+                if (perfil.AtajosGlobales.TryGetValue(nameof(AccionAtajoGlobal.AlternarCamaraVirtual), out var aVcam))
+                    AtajoCamaraVirtual = aVcam;
+                if (perfil.AtajosGlobales.TryGetValue(nameof(AccionAtajoGlobal.AlternarComparador), out var aComp))
+                    AtajoComparador = aComp;
+                if (perfil.AtajosGlobales.TryGetValue(nameof(AccionAtajoGlobal.CapturarFotoRapida), out var aCap))
+                    AtajoCaptura = aCap;
+            }
+
+            PuertoApiLocal = Math.Clamp(perfil.PuertoApiLocal, 1024, 65535);
+            UrlApiLocal = $"http://127.0.0.1:{PuertoApiLocal}";
+            ApiLocalActiva = perfil.ApiLocalActiva;
 
             var opcionPerfil = PerfilesModelo.FirstOrDefault(p => p.Perfil == perfil.PerfilModeloIa);
             if (opcionPerfil is not null)
@@ -468,7 +604,18 @@ public partial class MainViewModel : ObservableObject
             UmbralRecorte = UmbralRecorte,
             SuavizadoBorde = SuavizadoBorde,
             RutaModeloIa = _rutaModeloActual,
-            PerfilModeloIa = PerfilModeloSeleccionado.Perfil
+            PerfilModeloIa = PerfilModeloSeleccionado.Perfil,
+            AtajosGlobalesActivos = AtajosGlobalesActivos,
+            AtajosGlobales = new Dictionary<string, string>
+            {
+                [nameof(AccionAtajoGlobal.AlternarFondoVirtual)] = AtajoFondo,
+                [nameof(AccionAtajoGlobal.AlternarSuavizadoPiel)] = AtajoPiel,
+                [nameof(AccionAtajoGlobal.AlternarCamaraVirtual)] = AtajoCamaraVirtual,
+                [nameof(AccionAtajoGlobal.AlternarComparador)] = AtajoComparador,
+                [nameof(AccionAtajoGlobal.CapturarFotoRapida)] = AtajoCaptura
+            },
+            ApiLocalActiva = ApiLocalActiva,
+            PuertoApiLocal = PuertoApiLocal
         };
 
         _almacenPerfil.Guardar(perfil);
@@ -543,6 +690,236 @@ public partial class MainViewModel : ObservableObject
             EstadoSistema = "Error al cargar el archivo ONNX";
         }
     }
+
+    // Comandos de Atajos Globales y API Local
+    [RelayCommand]
+    private void AplicarAtajosGlobales()
+    {
+        if (!AtajosGlobalesActivos)
+        {
+            AtajosGlobalesActivos = true;
+            return;
+        }
+
+        AplicarAtajosGlobalesInterno(guardarPerfil: true);
+    }
+
+    [RelayCommand]
+    private void RestaurarAtajosDefecto()
+    {
+        AtajoFondo = AtajoFondoDefecto;
+        AtajoPiel = AtajoPielDefecto;
+        AtajoCamaraVirtual = AtajoVcamDefecto;
+        AtajoComparador = AtajoComparadorDefecto;
+        AtajoCaptura = AtajoCapturaDefecto;
+
+        if (AtajosGlobalesActivos)
+        {
+            AplicarAtajosGlobalesInterno(guardarPerfil: true);
+        }
+        else
+        {
+            ProgramarGuardadoPerfil();
+        }
+    }
+
+    private void AplicarAtajosGlobalesInterno(bool guardarPerfil)
+    {
+        var lista = new List<DefinicionAtajoGlobal>
+        {
+            new(AccionAtajoGlobal.AlternarFondoVirtual, "Fondo virtual", AtajoFondo),
+            new(AccionAtajoGlobal.AlternarSuavizadoPiel, "Suavizado de piel", AtajoPiel),
+            new(AccionAtajoGlobal.AlternarCamaraVirtual, "Cámara virtual", AtajoCamaraVirtual),
+            new(AccionAtajoGlobal.AlternarComparador, "Comparador", AtajoComparador),
+            new(AccionAtajoGlobal.CapturarFotoRapida, "Captura rápida", AtajoCaptura)
+        };
+
+        _gestorAtajos.AplicarAtajos(lista, out var resumen);
+        EstadoAtajosGlobales = resumen;
+
+        if (guardarPerfil)
+        {
+            ProgramarGuardadoPerfil();
+        }
+    }
+
+    [RelayCommand]
+    private void AplicarPuertoApiLocal()
+    {
+        PuertoApiLocal = Math.Clamp(PuertoApiLocal, 1024, 65535);
+        UrlApiLocal = $"http://127.0.0.1:{PuertoApiLocal}";
+
+        if (ApiLocalActiva)
+        {
+            if (!IniciarOActualizarApiLocal())
+            {
+                ApiLocalActiva = false;
+            }
+        }
+
+        ProgramarGuardadoPerfil();
+    }
+
+    [RelayCommand]
+    private void CopiarComandoPruebaApi()
+    {
+        var comando = $"Invoke-RestMethod -Uri \"{UrlApiLocal}/api/status\" -Method Get";
+        try
+        {
+            Clipboard.SetText(comando);
+            EstadoSistema = "Comando PowerShell de prueba copiado al portapapeles";
+        }
+        catch
+        {
+            EstadoSistema = $"Prueba en PowerShell: {comando}";
+        }
+    }
+
+    private void OnAtajoGlobalPresionado(AccionAtajoGlobal accion)
+    {
+        switch (accion)
+        {
+            case AccionAtajoGlobal.AlternarFondoVirtual:
+                if (ModeloIaCargado)
+                {
+                    ReemplazoFondoActivo = !ReemplazoFondoActivo;
+                    EstadoSistema = $"Atajo global: Fondo virtual {(ReemplazoFondoActivo ? "activado" : "desactivado")}";
+                }
+                break;
+
+            case AccionAtajoGlobal.AlternarSuavizadoPiel:
+                SuavizadoPielActivo = !SuavizadoPielActivo;
+                EstadoSistema = $"Atajo global: Suavizado de piel {(SuavizadoPielActivo ? "activado" : "desactivado")}";
+                break;
+
+            case AccionAtajoGlobal.AlternarCamaraVirtual:
+                CamaraVirtualActiva = !CamaraVirtualActiva;
+                break;
+
+            case AccionAtajoGlobal.AlternarComparador:
+                ComparadorActivo = !ComparadorActivo;
+                EstadoSistema = $"Atajo global: Comparador {(ComparadorActivo ? "activado" : "desactivado")}";
+                break;
+
+            case AccionAtajoGlobal.CapturarFotoRapida:
+                CapturarFotoSilenciosa();
+                break;
+        }
+    }
+
+    private void OnEstadoApiLocalCambiado(bool activa, string mensaje)
+    {
+        Application.Current?.Dispatcher.BeginInvoke(() =>
+        {
+            EstadoApiLocal = mensaje;
+            UrlApiLocal = _servidorApi.UrlBase;
+            EstadoSistema = mensaje;
+        });
+    }
+
+    private EstadoAutomatizacionLocal CapturarEstadoAutomatizacion()
+    {
+        if (Application.Current is null)
+            return new EstadoAutomatizacionLocal();
+
+        return Application.Current.Dispatcher.Invoke(ConstruirEstadoAutomatizacionEnUi);
+    }
+
+    private EstadoAutomatizacionLocal ConstruirEstadoAutomatizacionEnUi() => new()
+    {
+        CamaraActiva = EstaActiva,
+        CamaraSeleccionada = CamaraSeleccionada?.Nombre,
+        Resolucion = ResolucionSeleccionada.Etiqueta,
+        Fps = TextoFps,
+        CamaraVirtualActiva = CamaraVirtualActiva,
+        EstadoCamaraVirtual = EstadoCamaraVirtual,
+        SuavizadoPielActivo = SuavizadoPielActivo,
+        IntensidadSuavizado = IntensidadSuavizado,
+        FondoVirtualActivo = ReemplazoFondoActivo,
+        FondoActual = NombreFondoActual,
+        UmbralRecorte = UmbralRecorte,
+        SuavizadoBorde = SuavizadoBorde,
+        ModoEspejo = ModoEspejo,
+        ComparadorActivo = ComparadorActivo,
+        TelemetriaGpu = TextoTelemetriaGpu
+    };
+
+    private async Task<ResultadoComandoAutomatizacion> EjecutarComandoAutomatizacionAsync(ComandoAutomatizacion comando)
+    {
+        if (Application.Current is null)
+        {
+            return new ResultadoComandoAutomatizacion(false, "Aplicación no disponible.");
+        }
+
+        var tareaUi = await Application.Current.Dispatcher.InvokeAsync(async () =>
+        {
+            var accion = comando.Accion.Trim().ToLowerInvariant();
+            var valor = comando.Valor?.Trim().ToLowerInvariant();
+
+            switch (accion)
+            {
+                case "fondo":
+                    if (!ModeloIaCargado)
+                        return new ResultadoComandoAutomatizacion(false, "No hay modelo ONNX cargado.", ConstruirEstadoAutomatizacionEnUi());
+                    ReemplazoFondoActivo = ResolverBooleano(valor, ReemplazoFondoActivo);
+                    return new ResultadoComandoAutomatizacion(true, $"Fondo virtual: {(ReemplazoFondoActivo ? "ON" : "OFF")}", ConstruirEstadoAutomatizacionEnUi());
+
+                case "piel":
+                    SuavizadoPielActivo = ResolverBooleano(valor, SuavizadoPielActivo);
+                    if (comando.Numero.HasValue)
+                        IntensidadSuavizado = Math.Clamp(comando.Numero.Value, 0, 100);
+                    return new ResultadoComandoAutomatizacion(true, $"Suavizado de piel: {(SuavizadoPielActivo ? "ON" : "OFF")} ({IntensidadSuavizado}%)", ConstruirEstadoAutomatizacionEnUi());
+
+                case "umbral":
+                    if (!comando.Numero.HasValue)
+                        return new ResultadoComandoAutomatizacion(false, "Indica 'numero' entre 0 y 100.", ConstruirEstadoAutomatizacionEnUi());
+                    UmbralRecorte = Math.Clamp(comando.Numero.Value, 0, 100);
+                    return new ResultadoComandoAutomatizacion(true, $"Umbral de recorte ajustado a {UmbralRecorte}%.", ConstruirEstadoAutomatizacionEnUi());
+
+                case "borde":
+                    if (!comando.Numero.HasValue)
+                        return new ResultadoComandoAutomatizacion(false, "Indica 'numero' entre 0 y 100.", ConstruirEstadoAutomatizacionEnUi());
+                    SuavizadoBorde = Math.Clamp(comando.Numero.Value, 0, 100);
+                    return new ResultadoComandoAutomatizacion(true, $"Suavizado de borde ajustado a {SuavizadoBorde}%.", ConstruirEstadoAutomatizacionEnUi());
+
+                case "vcam":
+                    CamaraVirtualActiva = ResolverBooleano(valor, CamaraVirtualActiva);
+                    return new ResultadoComandoAutomatizacion(true, $"Cámara virtual: {(CamaraVirtualActiva ? "ON" : "OFF")}", ConstruirEstadoAutomatizacionEnUi());
+
+                case "comparador":
+                    ComparadorActivo = ResolverBooleano(valor, ComparadorActivo);
+                    return new ResultadoComandoAutomatizacion(true, $"Comparador: {(ComparadorActivo ? "ON" : "OFF")}", ConstruirEstadoAutomatizacionEnUi());
+
+                case "espejo":
+                    ModoEspejo = ResolverBooleano(valor, ModoEspejo);
+                    return new ResultadoComandoAutomatizacion(true, $"Modo espejo: {(ModoEspejo ? "ON" : "OFF")}", ConstruirEstadoAutomatizacionEnUi());
+
+                case "camara":
+                    var objetivoCam = ResolverBooleano(valor, EstaActiva);
+                    if (objetivoCam != EstaActiva)
+                    {
+                        await AlternarCamaraAsync();
+                    }
+                    return new ResultadoComandoAutomatizacion(true, $"Cámara física: {(EstaActiva ? "ON" : "OFF")}", ConstruirEstadoAutomatizacionEnUi());
+
+                case "captura":
+                    var (okCaptura, msgCaptura) = CapturarFotoSilenciosa();
+                    return new ResultadoComandoAutomatizacion(okCaptura, msgCaptura, ConstruirEstadoAutomatizacionEnUi());
+
+                default:
+                    return new ResultadoComandoAutomatizacion(false, $"Acción desconocida: '{comando.Accion}'.", ConstruirEstadoAutomatizacionEnUi());
+            }
+        });
+
+        return await tareaUi;
+    }
+
+    private static bool ResolverBooleano(string? valor, bool actual) => valor switch
+    {
+        "on" or "true" or "1" or "activar" => true,
+        "off" or "false" or "0" or "desactivar" => false,
+        _ => !actual
+    };
 
     [RelayCommand]
     private void CargarModeloIa()
@@ -736,24 +1113,10 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void CapturarFoto()
     {
-        byte[] copiaBgr;
-        int ancho;
-        int alto;
-        int stride;
-
-        lock (_bufferLock)
+        if (!ObtenerCopiaCuadroActual(out var copiaBgr, out var ancho, out var alto, out var stride))
         {
-            if (!EstaActiva || _stagingAncho <= 0 || _stagingAlto <= 0 || _bufferProcesado.Length == 0)
-            {
-                EstadoSistema = "Inicia la cámara primero para tomar una captura";
-                return;
-            }
-
-            ancho = _stagingAncho;
-            alto = _stagingAlto;
-            stride = _stagingStride;
-            copiaBgr = new byte[_bufferProcesado.Length];
-            Buffer.BlockCopy(_bufferProcesado, 0, copiaBgr, 0, copiaBgr.Length);
+            EstadoSistema = "Inicia la cámara primero para tomar una captura";
+            return;
         }
 
         var nombreSugerido = $"CamaraChanchan_{DateTime.Now:yyyyMMdd_HHmmss}.png";
@@ -761,6 +1124,60 @@ public partial class MainViewModel : ObservableObject
         if (string.IsNullOrWhiteSpace(rutaDestino))
             return;
 
+        var (_, mensaje) = GuardarCuadroEnArchivo(copiaBgr, ancho, alto, stride, rutaDestino);
+        EstadoSistema = mensaje;
+    }
+
+    private (bool Exito, string Mensaje) CapturarFotoSilenciosa()
+    {
+        if (!ObtenerCopiaCuadroActual(out var copiaBgr, out var ancho, out var alto, out var stride))
+        {
+            const string msg = "Inicia la cámara primero para tomar una captura rápida";
+            EstadoSistema = msg;
+            return (false, msg);
+        }
+
+        var carpetaImagenes = Environment.GetFolderPath(Environment.SpecialFolder.MyPictures);
+        var carpetaDestino = Path.Combine(
+            string.IsNullOrWhiteSpace(carpetaImagenes) ? AppContext.BaseDirectory : carpetaImagenes,
+            "CamaraChanchan");
+        Directory.CreateDirectory(carpetaDestino);
+
+        var rutaDestino = Path.Combine(carpetaDestino, $"CamaraChanchan_{DateTime.Now:yyyyMMdd_HHmmss}.png");
+        var resultado = GuardarCuadroEnArchivo(copiaBgr, ancho, alto, stride, rutaDestino);
+        EstadoSistema = resultado.Mensaje;
+        return resultado;
+    }
+
+    private bool ObtenerCopiaCuadroActual(out byte[] copiaBgr, out int ancho, out int alto, out int stride)
+    {
+        lock (_bufferLock)
+        {
+            if (!EstaActiva || _stagingAncho <= 0 || _stagingAlto <= 0 || _bufferProcesado.Length == 0)
+            {
+                copiaBgr = [];
+                ancho = 0;
+                alto = 0;
+                stride = 0;
+                return false;
+            }
+
+            ancho = _stagingAncho;
+            alto = _stagingAlto;
+            stride = _stagingStride;
+            copiaBgr = new byte[_bufferProcesado.Length];
+            Buffer.BlockCopy(_bufferProcesado, 0, copiaBgr, 0, copiaBgr.Length);
+            return true;
+        }
+    }
+
+    private static (bool Exito, string Mensaje) GuardarCuadroEnArchivo(
+        byte[] copiaBgr,
+        int ancho,
+        int alto,
+        int stride,
+        string rutaDestino)
+    {
         try
         {
             var bitmap = BitmapSource.Create(
@@ -782,11 +1199,11 @@ public partial class MainViewModel : ObservableObject
             using var archivo = new FileStream(rutaDestino, FileMode.Create, FileAccess.Write);
             encoder.Save(archivo);
 
-            EstadoSistema = $"Captura guardada: {Path.GetFileName(rutaDestino)}";
+            return (true, $"Captura guardada: {Path.GetFileName(rutaDestino)}");
         }
         catch (Exception ex)
         {
-            EstadoSistema = $"No se pudo guardar la captura: {ex.Message}";
+            return (false, $"No se pudo guardar la captura: {ex.Message}");
         }
     }
 

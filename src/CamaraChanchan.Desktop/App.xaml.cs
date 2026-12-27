@@ -2,6 +2,7 @@
 using CamaraChanchan.Core.Contracts;
 using CamaraChanchan.Desktop.Services;
 using CamaraChanchan.Desktop.ViewModels;
+using CamaraChanchan.Infrastructure.Automation;
 using CamaraChanchan.Infrastructure.Persistence;
 using CamaraChanchan.Infrastructure.Telemetry;
 using CamaraChanchan.Video.AI;
@@ -34,6 +35,8 @@ public partial class App : Application
         services.AddSingleton<IProcesadorArchivoVideo, ProcesadorArchivoMp4>();
         services.AddSingleton<IMonitorGpu, WindowsGpuMonitor>();
         services.AddSingleton<IAlmacenPerfil, AlmacenPerfilJson>();
+        services.AddSingleton<IGestorAtajosGlobales, GestorAtajosGlobalesWindows>();
+        services.AddSingleton<IServidorAutomatizacionLocal, ServidorAutomatizacionHttp>();
         services.AddSingleton<IDialogoArchivos, DialogoArchivosWindows>();
 
         // ViewModels
@@ -56,6 +59,8 @@ public partial class App : Application
         var vm = _serviceProvider.GetService<MainViewModel>();
         vm?.PrepararCierre();
 
+        _serviceProvider.GetService<IGestorAtajosGlobales>()?.LiberarAtajos();
+        _serviceProvider.GetService<IServidorAutomatizacionLocal>()?.Detener();
         _serviceProvider.GetService<ICapturadorCamara>()?.DetenerAsync().GetAwaiter().GetResult();
         _serviceProvider.GetService<ISalidaCamaraVirtual>()?.Detener();
         _serviceProvider.GetService<IMonitorGpu>()?.Detener();

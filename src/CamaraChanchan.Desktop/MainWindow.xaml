@@ -51,6 +51,27 @@
                 </DataTrigger>
             </Style.Triggers>
         </Style>
+
+        <Style x:Key="NavSistemaStyle" TargetType="Button" BasedOn="{StaticResource NavRailButtonStyle}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding EsSeccionSistema}" Value="True">
+                    <Setter Property="Background" Value="#143D37" />
+                    <Setter Property="BorderBrush" Value="#1F5E54" />
+                    <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="StudioTextBoxStyle" TargetType="TextBox">
+            <Setter Property="Background" Value="{StaticResource BgAppBrush}" />
+            <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+            <Setter Property="CaretBrush" Value="{StaticResource AccentBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource BorderSubtleBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="8,5" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
     </Window.Resources>
 
     <Grid>
@@ -303,6 +324,33 @@
                                            FontSize="18"
                                            HorizontalAlignment="Center" />
                                 <TextBlock Text="Archivos"
+                                           FontSize="10"
+                                           FontWeight="SemiBold"
+                                           Margin="0,3,0,0"
+                                           HorizontalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                    </Grid>
+
+                    <!-- Botón Sistema (Atajos y Automatización local) -->
+                    <Grid Margin="0,0,0,10">
+                        <Border Width="3"
+                                Height="30"
+                                CornerRadius="2"
+                                Background="{StaticResource AccentBrush}"
+                                HorizontalAlignment="Left"
+                                VerticalAlignment="Center"
+                                Visibility="{Binding EsSeccionSistema, Converter={StaticResource BoolToVis}}" />
+                        <Button Style="{StaticResource NavSistemaStyle}"
+                                Command="{Binding CambiarSeccionCommand}"
+                                CommandParameter="Sistema"
+                                ToolTip="Atajos globales y automatización local">
+                            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                                <TextBlock Text="&#xE713;"
+                                           FontFamily="Segoe Fluent Icons"
+                                           FontSize="18"
+                                           HorizontalAlignment="Center" />
+                                <TextBlock Text="Sistema"
                                            FontSize="10"
                                            FontWeight="SemiBold"
                                            Margin="0,3,0,0"
@@ -826,7 +874,6 @@
                                            FontWeight="Bold"
                                            Margin="0,0,0,14" />
 
-                                <!-- Tarjeta: Origen y destino -->
                                 <Border Style="{StaticResource StudioCardStyle}" Margin="0,0,0,12">
                                     <StackPanel>
                                         <TextBlock Text="VIDEO DE ENTRADA" Style="{StaticResource SectionLabelStyle}" />
@@ -882,7 +929,6 @@
                                     </StackPanel>
                                 </Border>
 
-                                <!-- Tarjeta: Cadena de efectos a aplicar -->
                                 <Border Style="{StaticResource StudioCardStyle}" Margin="0,0,0,12">
                                     <StackPanel>
                                         <TextBlock Text="EFECTOS QUE SE APLICARÁN" Style="{StaticResource SectionLabelStyle}" />
@@ -898,7 +944,6 @@
                                     </StackPanel>
                                 </Border>
 
-                                <!-- Tarjeta: Exportación y progreso -->
                                 <Border Style="{StaticResource StudioCardStyle}" Margin="0,0,0,12">
                                     <StackPanel>
                                         <TextBlock Text="EXPORTACIÓN" Style="{StaticResource SectionLabelStyle}" />
@@ -958,6 +1003,155 @@
                                                 Command="{Binding AbrirCarpetaSalidaArchivoCommand}"
                                                 Visibility="{Binding ArchivoExportadoListo, Converter={StaticResource BoolToVis}}"
                                                 Content="Abrir en el Explorador" />
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+
+                            <!-- SECCIÓN D: ATAJOS GLOBALES Y AUTOMATIZACIÓN LOCAL -->
+                            <StackPanel Visibility="{Binding EsSeccionSistema, Converter={StaticResource BoolToVis}}">
+                                <TextBlock Text="Atajos y automatización"
+                                           FontSize="16"
+                                           FontWeight="Bold"
+                                           Margin="0,0,0,14" />
+
+                                <!-- Tarjeta: Atajos globales de teclado -->
+                                <Border Style="{StaticResource StudioCardStyle}" Margin="0,0,0,12">
+                                    <StackPanel>
+                                        <TextBlock Text="ATAJOS GLOBALES (SEGUNDO PLANO)" Style="{StaticResource SectionLabelStyle}" />
+                                        <CheckBox Style="{StaticResource StudioToggleSwitch}"
+                                                  Content="Activar atajos globales"
+                                                  IsChecked="{Binding AtajosGlobalesActivos}"
+                                                  Margin="0,4,0,10" />
+
+                                        <Border Background="{StaticResource BgAppBrush}"
+                                                BorderBrush="{StaticResource BorderSubtleBrush}"
+                                                BorderThickness="1"
+                                                CornerRadius="8"
+                                                Padding="10,7"
+                                                Margin="0,0,0,12">
+                                            <TextBlock Text="{Binding EstadoAtajosGlobales}"
+                                                       TextWrapping="Wrap"
+                                                       FontSize="11.5"
+                                                       Foreground="{StaticResource AccentBrush}" />
+                                        </Border>
+
+                                        <Grid Margin="0,0,0,8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="118" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="Fondo virtual" FontSize="12" VerticalAlignment="Center" Foreground="{StaticResource TextSecondaryBrush}" />
+                                            <TextBox Grid.Column="1" Style="{StaticResource StudioTextBoxStyle}" Text="{Binding AtajoFondo, UpdateSourceTrigger=PropertyChanged}" />
+                                        </Grid>
+
+                                        <Grid Margin="0,0,0,8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="118" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="Suavizado de piel" FontSize="12" VerticalAlignment="Center" Foreground="{StaticResource TextSecondaryBrush}" />
+                                            <TextBox Grid.Column="1" Style="{StaticResource StudioTextBoxStyle}" Text="{Binding AtajoPiel, UpdateSourceTrigger=PropertyChanged}" />
+                                        </Grid>
+
+                                        <Grid Margin="0,0,0,8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="118" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="Cámara virtual" FontSize="12" VerticalAlignment="Center" Foreground="{StaticResource TextSecondaryBrush}" />
+                                            <TextBox Grid.Column="1" Style="{StaticResource StudioTextBoxStyle}" Text="{Binding AtajoCamaraVirtual, UpdateSourceTrigger=PropertyChanged}" />
+                                        </Grid>
+
+                                        <Grid Margin="0,0,0,8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="118" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="Comparador" FontSize="12" VerticalAlignment="Center" Foreground="{StaticResource TextSecondaryBrush}" />
+                                            <TextBox Grid.Column="1" Style="{StaticResource StudioTextBoxStyle}" Text="{Binding AtajoComparador, UpdateSourceTrigger=PropertyChanged}" />
+                                        </Grid>
+
+                                        <Grid Margin="0,0,0,12">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="118" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="Captura rápida" FontSize="12" VerticalAlignment="Center" Foreground="{StaticResource TextSecondaryBrush}" />
+                                            <TextBox Grid.Column="1" Style="{StaticResource StudioTextBoxStyle}" Text="{Binding AtajoCaptura, UpdateSourceTrigger=PropertyChanged}" />
+                                        </Grid>
+
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="8" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <Button Grid.Column="0"
+                                                    Style="{StaticResource PrimaryButtonStyle}"
+                                                    Command="{Binding AplicarAtajosGlobalesCommand}"
+                                                    Content="Aplicar atajos" />
+                                            <Button Grid.Column="2"
+                                                    Style="{StaticResource SecondaryButtonStyle}"
+                                                    Padding="10,0"
+                                                    Command="{Binding RestaurarAtajosDefectoCommand}"
+                                                    Content="Restaurar" />
+                                        </Grid>
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- Tarjeta: Automatización local (API HTTP) -->
+                                <Border Style="{StaticResource StudioCardStyle}" Margin="0,0,0,12">
+                                    <StackPanel>
+                                        <TextBlock Text="AUTOMATIZACIÓN LOCAL (API HTTP)" Style="{StaticResource SectionLabelStyle}" />
+                                        <CheckBox Style="{StaticResource StudioToggleSwitch}"
+                                                  Content="Activar servidor local"
+                                                  IsChecked="{Binding ApiLocalActiva}"
+                                                  Margin="0,4,0,10" />
+
+                                        <Border Background="{StaticResource BgAppBrush}"
+                                                BorderBrush="{StaticResource BorderSubtleBrush}"
+                                                BorderThickness="1"
+                                                CornerRadius="8"
+                                                Padding="10,7"
+                                                Margin="0,0,0,10">
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding EstadoApiLocal}"
+                                                           TextWrapping="Wrap"
+                                                           FontSize="11.5"
+                                                           Foreground="#38BDF8" />
+                                                <TextBlock Text="{Binding UrlApiLocal}"
+                                                           FontSize="11"
+                                                           Foreground="{StaticResource TextSecondaryBrush}"
+                                                           Margin="0,3,0,0" />
+                                            </StackPanel>
+                                        </Border>
+
+                                        <Grid Margin="0,0,0,10">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="8" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBox Grid.Column="0"
+                                                     Style="{StaticResource StudioTextBoxStyle}"
+                                                     Text="{Binding PuertoApiLocal, UpdateSourceTrigger=PropertyChanged}"
+                                                     ToolTip="Puerto TCP local (1024 a 65535)" />
+                                            <Button Grid.Column="2"
+                                                    Style="{StaticResource SecondaryButtonStyle}"
+                                                    Padding="12,0"
+                                                    Command="{Binding AplicarPuertoApiLocalCommand}"
+                                                    Content="Aplicar puerto" />
+                                        </Grid>
+
+                                        <Button Style="{StaticResource SecondaryButtonStyle}"
+                                                Command="{Binding CopiarComandoPruebaApiCommand}"
+                                                Content="Copiar prueba PowerShell"
+                                                Margin="0,0,0,8" />
+
+                                        <TextBlock Text="Rutas: GET /api/status · POST /api/toggle/fondo, piel, vcam, comparador, espejo, camara · POST /api/captura · POST /api/action"
+                                                   TextWrapping="Wrap"
+                                                   FontSize="10.5"
+                                                   Foreground="{StaticResource TextSecondaryBrush}" />
                                     </StackPanel>
                                 </Border>
                             </StackPanel>
