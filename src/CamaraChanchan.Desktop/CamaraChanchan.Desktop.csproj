@@ -25,5 +25,15 @@
 			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
 		</None>
 	</ItemGroup>
+	<PropertyGroup>
+		<!-- Conserva tus etiquetas existentes y agrega estas 4 líneas: -->
+		<ApplicationIcon>Assets\app.ico</ApplicationIcon>
+		<Product>Cámara Chanchan</Product>
+		<Version>1.0.0</Version>
+		<Authors>Christopher Cubero Chanchan</Authors>
+	</PropertyGroup>
 
+	<ItemGroup>
+		<Resource Include="Assets\app.ico" />
+	</ItemGroup>
 </Project>

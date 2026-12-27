@@ -501,3 +501,7 @@ Win32/
 *.pdb
 *.ipdb
 *.iobj
+
+# Instaladores y publicaciones locales
+publish/
+installer/output/
