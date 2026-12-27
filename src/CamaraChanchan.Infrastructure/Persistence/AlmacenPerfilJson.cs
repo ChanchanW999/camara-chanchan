@@ -19,6 +19,24 @@ public sealed class AlmacenPerfilJson : IAlmacenPerfil
     public string RutaArchivo { get; }
 
     public AlmacenPerfilJson()
+        : this(ObtenerRutaPredeterminada())
+    {
+    }
+
+    private AlmacenPerfilJson(string rutaArchivo)
+    {
+        RutaArchivo = rutaArchivo;
+        var carpeta = Path.GetDirectoryName(RutaArchivo);
+        if (!string.IsNullOrWhiteSpace(carpeta))
+        {
+            Directory.CreateDirectory(carpeta);
+        }
+    }
+
+    public static AlmacenPerfilJson CrearParaRuta(string rutaArchivo)
+        => new(rutaArchivo);
+
+    private static string ObtenerRutaPredeterminada()
     {
         var carpetaBase = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         if (string.IsNullOrWhiteSpace(carpetaBase))
@@ -26,9 +44,7 @@ public sealed class AlmacenPerfilJson : IAlmacenPerfil
             carpetaBase = AppContext.BaseDirectory;
         }
 
-        var carpeta = Path.Combine(carpetaBase, "CamaraChanchan");
-        Directory.CreateDirectory(carpeta);
-        RutaArchivo = Path.Combine(carpeta, "perfil.json");
+        return Path.Combine(carpetaBase, "CamaraChanchan", "perfil.json");
     }
 
     public PerfilUsuario Cargar()
@@ -45,7 +61,6 @@ public sealed class AlmacenPerfilJson : IAlmacenPerfil
             }
             catch
             {
-                // Si el JSON está dañado o es de una versión incompatible, iniciar limpio sin bloquear la app.
                 return new PerfilUsuario();
             }
         }
