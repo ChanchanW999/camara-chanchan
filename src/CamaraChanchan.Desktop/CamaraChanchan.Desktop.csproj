@@ -19,5 +19,11 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
   </PropertyGroup>
+	<ItemGroup Condition="Exists('..\..\models')">
+		<None Include="..\..\models\*.onnx">
+			<Link>models\%(Filename)%(Extension)</Link>
+			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+		</None>
+	</ItemGroup>
 
 </Project>
