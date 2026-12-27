@@ -6,6 +6,7 @@ using CamaraChanchan.Infrastructure.Telemetry;
 using CamaraChanchan.Video.AI;
 using CamaraChanchan.Video.Capture;
 using CamaraChanchan.Video.Pipeline;
+using CamaraChanchan.Video.VirtualCamera;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace CamaraChanchan.Desktop;
@@ -23,10 +24,11 @@ public partial class App : Application
 
     private static void ConfigureServices(IServiceCollection services)
     {
-        // Servicios de video, IA e infraestructura
+        // Servicios de video, IA, cámara virtual e infraestructura
         services.AddSingleton<ICapturadorCamara, OpenCvCapturadorCamara>();
         services.AddSingleton<ISegmentadorFondo, OnnxDirectMlSegmentadorFondo>();
         services.AddSingleton<IPipelineVideo, MotorPipelineVideo>();
+        services.AddSingleton<ISalidaCamaraVirtual, SalidaCamaraVirtualWindows>();
         services.AddSingleton<IMonitorGpu, WindowsGpuMonitor>();
         services.AddSingleton<IDialogoArchivos, DialogoArchivosWindows>();
 
@@ -47,8 +49,9 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
-        // Detener primero los hilos productores antes de liberar memoria nativa del pipeline
+        // Detener primero los hilos productores y la salida virtual antes de liberar memoria nativa
         _serviceProvider.GetService<ICapturadorCamara>()?.DetenerAsync().GetAwaiter().GetResult();
+        _serviceProvider.GetService<ISalidaCamaraVirtual>()?.Detener();
         _serviceProvider.GetService<IMonitorGpu>()?.Detener();
 
         _serviceProvider.Dispose();

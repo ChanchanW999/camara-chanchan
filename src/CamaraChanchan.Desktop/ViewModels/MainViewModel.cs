@@ -23,6 +23,7 @@ public partial class MainViewModel : ObservableObject
     private readonly ICapturadorCamara _capturador;
     private readonly IPipelineVideo _pipeline;
     private readonly ISegmentadorFondo _segmentador;
+    private readonly ISalidaCamaraVirtual _salidaVirtual;
     private readonly IMonitorGpu _monitorGpu;
     private readonly IDialogoArchivos _dialogoArchivos;
     private readonly Lock _bufferLock = new();
@@ -82,6 +83,19 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty]
     private string _mensajeOverlay = "Cámara detenida";
 
+    // Controles de Cámara Virtual (Windows 11)
+    [ObservableProperty]
+    private bool _camaraVirtualActiva;
+
+    [ObservableProperty]
+    private string _estadoCamaraVirtual = "Salida virtual apagada";
+
+    [ObservableProperty]
+    private string _etiquetaCamaraVirtual = "VCAM OFF";
+
+    [ObservableProperty]
+    private string _metricasCamaraVirtual = "0 cuadros publicados";
+
     // Controles de Suavizado de piel
     [ObservableProperty]
     private bool _suavizadoPielActivo;
@@ -129,12 +143,14 @@ public partial class MainViewModel : ObservableObject
         ICapturadorCamara capturador,
         IPipelineVideo pipeline,
         ISegmentadorFondo segmentador,
+        ISalidaCamaraVirtual salidaVirtual,
         IMonitorGpu monitorGpu,
         IDialogoArchivos dialogoArchivos)
     {
         _capturador = capturador;
         _pipeline = pipeline;
         _segmentador = segmentador;
+        _salidaVirtual = salidaVirtual;
         _monitorGpu = monitorGpu;
         _dialogoArchivos = dialogoArchivos;
         _perfilModeloSeleccionado = PerfilesModelo[0];
@@ -142,6 +158,8 @@ public partial class MainViewModel : ObservableObject
         _capturador.FotogramaCapturado += OnFotogramaCapturado;
         _capturador.EstadoCambiado += OnEstadoCambiado;
         _capturador.FpsActualizado += OnFpsActualizado;
+
+        _salidaVirtual.EstadoCambiado += OnEstadoCamaraVirtualCambiado;
 
         _monitorGpu.TelemetriaActualizada += OnTelemetriaGpuActualizada;
         _monitorGpu.Iniciar();
@@ -156,6 +174,21 @@ public partial class MainViewModel : ObservableObject
     partial void OnReemplazoFondoActivoChanged(bool value) => SincronizarEfectos();
     partial void OnUmbralRecorteChanged(int value) => SincronizarEfectos();
     partial void OnSuavizadoBordeChanged(int value) => SincronizarEfectos();
+
+    partial void OnCamaraVirtualActivaChanged(bool value)
+    {
+        if (value)
+        {
+            if (!_salidaVirtual.Iniciar())
+            {
+                CamaraVirtualActiva = false;
+            }
+        }
+        else
+        {
+            _salidaVirtual.Detener();
+        }
+    }
 
     partial void OnPerfilModeloSeleccionadoChanged(OpcionPerfilModelo value)
     {
@@ -196,7 +229,6 @@ public partial class MainViewModel : ObservableObject
             if (archivos.Length == 0)
                 continue;
 
-            // Prioridad: MODNet (mejor equilibrio en vivo) -> BiRefNet -> Selfie -> cualquiera
             var mejorModelo = archivos
                 .OrderBy(a => ObtenerPrioridadModelo(Path.GetFileName(a)))
                 .First();
@@ -349,6 +381,11 @@ public partial class MainViewModel : ObservableObject
     {
         var cuadroFinal = _pipeline.Procesar(fotograma);
 
+        if (_salidaVirtual.EstaActiva)
+        {
+            _salidaVirtual.PublicarFotograma(cuadroFinal);
+        }
+
         lock (_bufferLock)
         {
             if (_bufferStaging.Length != cuadroFinal.DatosBgr24.Length)
@@ -421,11 +458,41 @@ public partial class MainViewModel : ObservableObject
         });
     }
 
-    private void OnFpsActualizado(double fps)
+    private void OnEstadoCamaraVirtualCambiado(
+         CamaraChanchan.Core.Enums.EstadoCamaraVirtual estado,
+         string mensaje)
     {
         Application.Current?.Dispatcher.BeginInvoke(() =>
         {
+            EstadoCamaraVirtual = mensaje;
+            EstadoSistema = mensaje;
+            EtiquetaCamaraVirtual = estado switch
+            {
+                CamaraChanchan.Core.Enums.EstadoCamaraVirtual.Activa => "VCAM EN VIVO",
+                CamaraChanchan.Core.Enums.EstadoCamaraVirtual.PuenteSinProveedor => "VCAM PUENTE",
+                CamaraChanchan.Core.Enums.EstadoCamaraVirtual.Error => "VCAM ERROR",
+                _ => "VCAM OFF"
+            };
+
+            if (estado == CamaraChanchan.Core.Enums.EstadoCamaraVirtual.Detenida)
+            {
+                MetricasCamaraVirtual = "0 cuadros publicados";
+            }
+        });
+    }
+
+    private void OnFpsActualizado(double fps)
+    {
+        var cuadrosVcam = _salidaVirtual.CuadrosPublicados;
+        var vcamActiva = _salidaVirtual.EstaActiva;
+
+        Application.Current?.Dispatcher.BeginInvoke(() =>
+        {
             TextoFps = $"{fps:0.0}";
+            if (vcamActiva)
+            {
+                MetricasCamaraVirtual = $"{cuadrosVcam:N0} cuadros publicados en memoria";
+            }
         });
     }
 

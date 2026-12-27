@@ -101,6 +101,7 @@
                 </StackPanel>
 
                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                    <!-- Indicador Cámara Física -->
                     <Border Background="{StaticResource BgCardBrush}"
                             BorderBrush="{StaticResource BorderSubtleBrush}"
                             BorderThickness="1"
@@ -137,6 +138,45 @@
                         </StackPanel>
                     </Border>
 
+                    <!-- Indicador Cámara Virtual -->
+                    <Border Background="{StaticResource BgCardBrush}"
+                            BorderBrush="{StaticResource BorderSubtleBrush}"
+                            BorderThickness="1"
+                            CornerRadius="16"
+                            Padding="12,5"
+                            Margin="0,0,10,0"
+                            ToolTip="{Binding EstadoCamaraVirtual}">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Ellipse Width="8" Height="8" Margin="0,0,7,0">
+                                <Ellipse.Style>
+                                    <Style TargetType="Ellipse">
+                                        <Setter Property="Fill" Value="#64748B" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding CamaraVirtualActiva}" Value="True">
+                                                <Setter Property="Fill" Value="#38BDF8" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Ellipse.Style>
+                            </Ellipse>
+                            <TextBlock Text="{Binding EtiquetaCamaraVirtual}"
+                                       FontSize="11.5"
+                                       FontWeight="SemiBold">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding CamaraVirtualActiva}" Value="True">
+                                                <Setter Property="Foreground" Value="#38BDF8" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Telemetría GPU y VRAM -->
                     <Border Background="{StaticResource BgCardBrush}"
                             BorderBrush="{StaticResource BorderSubtleBrush}"
                             BorderThickness="1"
@@ -406,7 +446,9 @@
                     </Border>
 
                     <!-- Área desplazable para paneles -->
-                    <ScrollViewer HorizontalScrollBarVisibility="Disabled" Padding="0,0,8,0" VerticalScrollBarVisibility="Auto">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto"
+                                  HorizontalScrollBarVisibility="Disabled"
+                                  Padding="0,0,8,0">
                         <Grid>
                             <!-- SECCIÓN A: CÁMARA -->
                             <StackPanel Visibility="{Binding EsSeccionCamara, Converter={StaticResource BoolToVis}}">
@@ -473,6 +515,40 @@
                                                   Content="Modo espejo horizontal"
                                                   IsChecked="{Binding ModoEspejo}"
                                                   Margin="0,4,0,0" />
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- Nueva Tarjeta: Salida de Cámara Virtual Windows 11 -->
+                                <Border Style="{StaticResource StudioCardStyle}" Margin="0,0,0,12">
+                                    <StackPanel>
+                                        <TextBlock Text="SALIDA VIRTUAL (WINDOWS 11)" Style="{StaticResource SectionLabelStyle}" />
+                                        <CheckBox Style="{StaticResource StudioToggleSwitch}"
+                                                  Content="Cámara Chanchan Virtual"
+                                                  IsChecked="{Binding CamaraVirtualActiva}"
+                                                  Margin="0,4,0,12" />
+
+                                        <Border Background="{StaticResource BgAppBrush}"
+                                                BorderBrush="{StaticResource BorderSubtleBrush}"
+                                                BorderThickness="1"
+                                                CornerRadius="8"
+                                                Padding="10,7"
+                                                Margin="0,0,0,8">
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding EstadoCamaraVirtual}"
+                                                           TextWrapping="Wrap"
+                                                           FontSize="11.5"
+                                                           Foreground="#38BDF8" />
+                                                <TextBlock Text="{Binding MetricasCamaraVirtual}"
+                                                           FontSize="11"
+                                                           Foreground="{StaticResource TextSecondaryBrush}"
+                                                           Margin="0,3,0,0" />
+                                            </StackPanel>
+                                        </Border>
+
+                                        <TextBlock Text="Envía el video ya procesado (sin espejo) a Zoom, Teams, Meet y OBS mediante memoria compartida."
+                                                   TextWrapping="Wrap"
+                                                   FontSize="11"
+                                                   Foreground="{StaticResource TextSecondaryBrush}" />
                                     </StackPanel>
                                 </Border>
                             </StackPanel>
