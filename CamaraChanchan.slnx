@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/CamaraChanchan.Audio/CamaraChanchan.Audio.csproj" />
+    <Project Path="src/CamaraChanchan.Core/CamaraChanchan.Core.csproj" />
+    <Project Path="src/CamaraChanchan.Desktop/CamaraChanchan.Desktop.csproj" />
+    <Project Path="src/CamaraChanchan.Infrastructure/CamaraChanchan.Infrastructure.csproj" />
+    <Project Path="src/CamaraChanchan.Video/CamaraChanchan.Video.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/CamaraChanchan.Tests/CamaraChanchan.Tests.csproj" />
+  </Folder>
+</Solution>

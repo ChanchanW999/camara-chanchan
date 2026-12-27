@@ -1,0 +1,23 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\CamaraChanchan.Core\CamaraChanchan.Core.csproj" />
+    <ProjectReference Include="..\CamaraChanchan.Video\CamaraChanchan.Video.csproj" />
+    <ProjectReference Include="..\CamaraChanchan.Audio\CamaraChanchan.Audio.csproj" />
+    <ProjectReference Include="..\CamaraChanchan.Infrastructure\CamaraChanchan.Infrastructure.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="11.0.1" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net11.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+  </PropertyGroup>
+
+</Project>
