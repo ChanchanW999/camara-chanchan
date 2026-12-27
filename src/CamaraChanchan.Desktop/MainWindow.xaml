@@ -2,20 +2,1163 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="{Binding TituloAplicacion}"
-        Height="600"
-        Width="960"
+        Background="{StaticResource BgAppBrush}"
+        Foreground="{StaticResource TextPrimaryBrush}"
+        FontFamily="Segoe UI Variable Text, Segoe UI"
+        Height="720"
+        Width="1220"
+        MinHeight="600"
+        MinWidth="960"
         WindowStartupLocation="CenterScreen">
-    <Grid Margin="24">
-        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-            <TextBlock Text="{Binding TituloAplicacion}"
-                       FontSize="28"
-                       FontWeight="SemiBold"
-                       HorizontalAlignment="Center" />
-            <TextBlock Text="{Binding EstadoSistema}"
-                       FontSize="14"
-                       Margin="0,8,0,0"
-                       Opacity="0.75"
-                       HorizontalAlignment="Center" />
-        </StackPanel>
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis" />
+
+        <Style x:Key="StartStopButtonStyle" TargetType="Button" BasedOn="{StaticResource PrimaryButtonStyle}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding EstaActivaOReintentando}" Value="True">
+                    <Setter Property="Background" Value="{StaticResource DangerBrush}" />
+                    <Setter Property="Foreground" Value="White" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="NavCamaraStyle" TargetType="Button" BasedOn="{StaticResource NavRailButtonStyle}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding EsSeccionCamara}" Value="True">
+                    <Setter Property="Background" Value="#143D37" />
+                    <Setter Property="BorderBrush" Value="#1F5E54" />
+                    <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="NavEfectosStyle" TargetType="Button" BasedOn="{StaticResource NavRailButtonStyle}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding EsSeccionEfectos}" Value="True">
+                    <Setter Property="Background" Value="#143D37" />
+                    <Setter Property="BorderBrush" Value="#1F5E54" />
+                    <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="NavArchivosStyle" TargetType="Button" BasedOn="{StaticResource NavRailButtonStyle}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding EsSeccionArchivos}" Value="True">
+                    <Setter Property="Background" Value="#143D37" />
+                    <Setter Property="BorderBrush" Value="#1F5E54" />
+                    <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="NavSistemaStyle" TargetType="Button" BasedOn="{StaticResource NavRailButtonStyle}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding EsSeccionSistema}" Value="True">
+                    <Setter Property="Background" Value="#143D37" />
+                    <Setter Property="BorderBrush" Value="#1F5E54" />
+                    <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="StudioTextBoxStyle" TargetType="TextBox">
+            <Setter Property="Background" Value="{StaticResource BgAppBrush}" />
+            <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+            <Setter Property="CaretBrush" Value="{StaticResource AccentBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource BorderSubtleBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="8,5" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="58" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- 1. BARRA SUPERIOR DE ESTUDIO -->
+        <Border Grid.Row="0"
+                Background="{StaticResource BgSurfaceBrush}"
+                BorderBrush="{StaticResource BorderSubtleBrush}"
+                BorderThickness="0,0,0,1"
+                Padding="18,0">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Border Width="32"
+                            Height="32"
+                            CornerRadius="8"
+                            Background="#143D37"
+                            BorderBrush="{StaticResource AccentBrush}"
+                            BorderThickness="1"
+                            Margin="0,0,12,0">
+                        <TextBlock Text="&#xE722;"
+                                   FontFamily="Segoe Fluent Icons"
+                                   FontSize="15"
+                                   Foreground="{StaticResource AccentBrush}"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center" />
+                    </Border>
+                    <StackPanel VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="CÁMARA CHANCHAN"
+                                       FontSize="14"
+                                       FontWeight="Bold"
+                                       Foreground="{StaticResource TextPrimaryBrush}" />
+                            <Border Background="{StaticResource BgControlBrush}"
+                                    CornerRadius="4"
+                                    Padding="6,1"
+                                    Margin="8,0,0,0"
+                                    VerticalAlignment="Center">
+                                <TextBlock Text="v1.0"
+                                           FontSize="10"
+                                           FontWeight="SemiBold"
+                                           Foreground="{StaticResource AccentBrush}" />
+                            </Border>
+                        </StackPanel>
+                        <TextBlock Text="Estudio de cámara virtual multi-GPU"
+                                   FontSize="11"
+                                   Foreground="{StaticResource TextSecondaryBrush}" />
+                    </StackPanel>
+                </StackPanel>
+
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                    <!-- Indicador Cámara Física -->
+                    <Border Background="{StaticResource BgCardBrush}"
+                            BorderBrush="{StaticResource BorderSubtleBrush}"
+                            BorderThickness="1"
+                            CornerRadius="16"
+                            Padding="12,5"
+                            Margin="0,0,10,0">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Ellipse Width="8" Height="8" Margin="0,0,7,0">
+                                <Ellipse.Style>
+                                    <Style TargetType="Ellipse">
+                                        <Setter Property="Fill" Value="#64748B" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding EstaActiva}" Value="True">
+                                                <Setter Property="Fill" Value="{StaticResource AccentBrush}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding EstaReintentando}" Value="True">
+                                                <Setter Property="Fill" Value="#F59E0B" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Ellipse.Style>
+                            </Ellipse>
+                            <TextBlock FontSize="11.5" FontWeight="SemiBold">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Text" Value="EN ESPERA" />
+                                        <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding EstaActiva}" Value="True">
+                                                <Setter Property="Text" Value="CÁMARA EN VIVO" />
+                                                <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding EstaReintentando}" Value="True">
+                                                <Setter Property="Text" Value="RECONECTANDO" />
+                                                <Setter Property="Foreground" Value="#F59E0B" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Indicador Cámara Virtual -->
+                    <Border Background="{StaticResource BgCardBrush}"
+                            BorderBrush="{StaticResource BorderSubtleBrush}"
+                            BorderThickness="1"
+                            CornerRadius="16"
+                            Padding="12,5"
+                            Margin="0,0,10,0"
+                            ToolTip="{Binding EstadoCamaraVirtual}">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Ellipse Width="8" Height="8" Margin="0,0,7,0">
+                                <Ellipse.Style>
+                                    <Style TargetType="Ellipse">
+                                        <Setter Property="Fill" Value="#64748B" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding CamaraVirtualActiva}" Value="True">
+                                                <Setter Property="Fill" Value="#38BDF8" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Ellipse.Style>
+                            </Ellipse>
+                            <TextBlock Text="{Binding EtiquetaCamaraVirtual}"
+                                       FontSize="11.5"
+                                       FontWeight="SemiBold">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding CamaraVirtualActiva}" Value="True">
+                                                <Setter Property="Foreground" Value="#38BDF8" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Telemetría GPU y VRAM -->
+                    <Border Background="{StaticResource BgCardBrush}"
+                            BorderBrush="{StaticResource BorderSubtleBrush}"
+                            BorderThickness="1"
+                            CornerRadius="16"
+                            Padding="12,5">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="&#xE9D9;"
+                                       FontFamily="Segoe Fluent Icons"
+                                       FontSize="12"
+                                       Foreground="{StaticResource TextSecondaryBrush}"
+                                       VerticalAlignment="Center"
+                                       Margin="0,0,6,0" />
+                            <TextBlock Text="{Binding TextoTelemetriaGpu}"
+                                       FontSize="11.5"
+                                       Foreground="{StaticResource TextPrimaryBrush}" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- 2. CUERPO PRINCIPAL -->
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="74" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="340" />
+            </Grid.ColumnDefinitions>
+
+            <!-- RIEL DE NAVEGACIÓN -->
+            <Border Grid.Column="0"
+                    Background="{StaticResource BgSurfaceBrush}"
+                    BorderBrush="{StaticResource BorderSubtleBrush}"
+                    BorderThickness="0,0,1,0"
+                    Padding="0,14">
+                <StackPanel>
+                    <!-- Botón Cámara -->
+                    <Grid Margin="0,0,0,10">
+                        <Border Width="3"
+                                Height="30"
+                                CornerRadius="2"
+                                Background="{StaticResource AccentBrush}"
+                                HorizontalAlignment="Left"
+                                VerticalAlignment="Center"
+                                Visibility="{Binding EsSeccionCamara, Converter={StaticResource BoolToVis}}" />
+                        <Button Style="{StaticResource NavCamaraStyle}"
+                                Command="{Binding CambiarSeccionCommand}"
+                                CommandParameter="Camara"
+                                ToolTip="Configuración de cámara">
+                            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                                <TextBlock Text="&#xE722;"
+                                           FontFamily="Segoe Fluent Icons"
+                                           FontSize="18"
+                                           HorizontalAlignment="Center" />
+                                <TextBlock Text="Cámara"
+                                           FontSize="10"
+                                           FontWeight="SemiBold"
+                                           Margin="0,3,0,0"
+                                           HorizontalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                    </Grid>
+
+                    <!-- Botón Efectos -->
+                    <Grid Margin="0,0,0,10">
+                        <Border Width="3"
+                                Height="30"
+                                CornerRadius="2"
+                                Background="{StaticResource AccentBrush}"
+                                HorizontalAlignment="Left"
+                                VerticalAlignment="Center"
+                                Visibility="{Binding EsSeccionEfectos, Converter={StaticResource BoolToVis}}" />
+                        <Button Style="{StaticResource NavEfectosStyle}"
+                                Command="{Binding CambiarSeccionCommand}"
+                                CommandParameter="Efectos"
+                                ToolTip="Efectos de video e IA">
+                            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                                <TextBlock Text="&#xE790;"
+                                           FontFamily="Segoe Fluent Icons"
+                                           FontSize="18"
+                                           HorizontalAlignment="Center" />
+                                <TextBlock Text="Efectos"
+                                           FontSize="10"
+                                           FontWeight="SemiBold"
+                                           Margin="0,3,0,0"
+                                           HorizontalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                    </Grid>
+
+                    <!-- Botón Archivos (Procesador MP4) -->
+                    <Grid Margin="0,0,0,10">
+                        <Border Width="3"
+                                Height="30"
+                                CornerRadius="2"
+                                Background="{StaticResource AccentBrush}"
+                                HorizontalAlignment="Left"
+                                VerticalAlignment="Center"
+                                Visibility="{Binding EsSeccionArchivos, Converter={StaticResource BoolToVis}}" />
+                        <Button Style="{StaticResource NavArchivosStyle}"
+                                Command="{Binding CambiarSeccionCommand}"
+                                CommandParameter="Archivos"
+                                ToolTip="Procesador de archivos MP4">
+                            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                                <TextBlock Text="&#xE714;"
+                                           FontFamily="Segoe Fluent Icons"
+                                           FontSize="18"
+                                           HorizontalAlignment="Center" />
+                                <TextBlock Text="Archivos"
+                                           FontSize="10"
+                                           FontWeight="SemiBold"
+                                           Margin="0,3,0,0"
+                                           HorizontalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                    </Grid>
+
+                    <!-- Botón Sistema (Atajos y Automatización local) -->
+                    <Grid Margin="0,0,0,10">
+                        <Border Width="3"
+                                Height="30"
+                                CornerRadius="2"
+                                Background="{StaticResource AccentBrush}"
+                                HorizontalAlignment="Left"
+                                VerticalAlignment="Center"
+                                Visibility="{Binding EsSeccionSistema, Converter={StaticResource BoolToVis}}" />
+                        <Button Style="{StaticResource NavSistemaStyle}"
+                                Command="{Binding CambiarSeccionCommand}"
+                                CommandParameter="Sistema"
+                                ToolTip="Atajos globales y automatización local">
+                            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                                <TextBlock Text="&#xE713;"
+                                           FontFamily="Segoe Fluent Icons"
+                                           FontSize="18"
+                                           HorizontalAlignment="Center" />
+                                <TextBlock Text="Sistema"
+                                           FontSize="10"
+                                           FontWeight="SemiBold"
+                                           Margin="0,3,0,0"
+                                           HorizontalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                    </Grid>
+
+                    <!-- Módulo planificado v1.1 -->
+                    <Border Width="56"
+                            Height="54"
+                            CornerRadius="12"
+                            Background="Transparent"
+                            Opacity="0.4"
+                            ToolTip="Audio y Botonera (v1.1)">
+                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                            <TextBlock Text="&#xE720;"
+                                       FontFamily="Segoe Fluent Icons"
+                                       FontSize="18"
+                                       Foreground="{StaticResource TextSecondaryBrush}"
+                                       HorizontalAlignment="Center" />
+                            <TextBlock Text="Audio"
+                                       FontSize="10"
+                                       Foreground="{StaticResource TextSecondaryBrush}"
+                                       Margin="0,3,0,0"
+                                       HorizontalAlignment="Center" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Border>
+
+            <!-- ESCENARIO DE VIDEO CENTRAL -->
+            <Grid Grid.Column="1" Margin="18">
+                <Border Background="#07090D"
+                        BorderBrush="{StaticResource BorderSubtleBrush}"
+                        BorderThickness="1"
+                        CornerRadius="16"
+                        ClipToBounds="True">
+                    <Grid>
+                        <Image Source="{Binding ImagenVistaPrevia}"
+                               Stretch="Uniform"
+                               RenderTransformOrigin="0.5,0.5">
+                            <Image.RenderTransform>
+                                <ScaleTransform ScaleX="{Binding EscalaEspejoX}" ScaleY="1" />
+                            </Image.RenderTransform>
+                        </Image>
+
+                        <StackPanel VerticalAlignment="Center"
+                                    HorizontalAlignment="Center"
+                                    Visibility="{Binding MostrarAvisoEstado, Converter={StaticResource BoolToVis}}">
+                            <Border Width="72"
+                                    Height="72"
+                                    CornerRadius="36"
+                                    Background="{StaticResource BgCardBrush}"
+                                    BorderBrush="{StaticResource BorderSubtleBrush}"
+                                    BorderThickness="1"
+                                    Margin="0,0,0,16">
+                                <TextBlock Text="&#xE722;"
+                                           FontFamily="Segoe Fluent Icons"
+                                           FontSize="28"
+                                           Foreground="{StaticResource AccentBrush}"
+                                           HorizontalAlignment="Center"
+                                           VerticalAlignment="Center" />
+                            </Border>
+                            <TextBlock Text="{Binding MensajeOverlay}"
+                                       Foreground="{StaticResource TextPrimaryBrush}"
+                                       FontSize="20"
+                                       FontWeight="SemiBold"
+                                       HorizontalAlignment="Center" />
+                            <TextBlock Text="{Binding EstadoSistema}"
+                                       Foreground="{StaticResource TextSecondaryBrush}"
+                                       FontSize="13"
+                                       Margin="0,6,0,0"
+                                       HorizontalAlignment="Center" />
+                        </StackPanel>
+
+                        <!-- Píldora FPS -->
+                        <Border Background="#CC0F141F"
+                                BorderBrush="#33FFFFFF"
+                                BorderThickness="1"
+                                CornerRadius="8"
+                                Padding="10,5"
+                                Margin="14"
+                                HorizontalAlignment="Left"
+                                VerticalAlignment="Top">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="FPS "
+                                           Foreground="{StaticResource TextSecondaryBrush}"
+                                           FontSize="11"
+                                           FontWeight="SemiBold"
+                                           VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding TextoFps}"
+                                           Foreground="{StaticResource AccentBrush}"
+                                           FontWeight="Bold"
+                                           FontSize="12"
+                                           VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Píldora flotante del Comparador Antes / Después -->
+                        <Border Background="#CC0F141F"
+                                BorderBrush="#33FFFFFF"
+                                BorderThickness="1"
+                                CornerRadius="10"
+                                Padding="12,5"
+                                Margin="0,14,14,0"
+                                HorizontalAlignment="Right"
+                                VerticalAlignment="Top"
+                                Visibility="{Binding ComparadorActivo, Converter={StaticResource BoolToVis}}">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock Text="ANTES"
+                                           FontSize="10.5"
+                                           FontWeight="Bold"
+                                           Foreground="{StaticResource TextSecondaryBrush}"
+                                           VerticalAlignment="Center" />
+                                <Slider Style="{StaticResource StudioSliderStyle}"
+                                        Width="140"
+                                        Minimum="5"
+                                        Maximum="95"
+                                        Value="{Binding PosicionComparador}"
+                                        Margin="10,0" />
+                                <TextBlock Text="DESPUÉS"
+                                           FontSize="10.5"
+                                           FontWeight="Bold"
+                                           Foreground="{StaticResource AccentBrush}"
+                                           VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Barra flotante inferior -->
+                        <Border Background="#CC111622"
+                                BorderBrush="#33FFFFFF"
+                                BorderThickness="1"
+                                CornerRadius="12"
+                                Padding="12,6"
+                                Margin="0,0,0,14"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Bottom">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding ResolucionSeleccionada.Etiqueta}"
+                                           Foreground="{StaticResource TextSecondaryBrush}"
+                                           FontSize="12"
+                                           VerticalAlignment="Center"
+                                           Margin="4,0,12,0" />
+                                <Border Width="1" Height="16" Background="{StaticResource BorderSubtleBrush}" Margin="0,0,10,0" />
+                                <Button Style="{StaticResource SecondaryButtonStyle}"
+                                        Height="28"
+                                        Padding="10,0"
+                                        Margin="0,0,8,0"
+                                        Command="{Binding CapturarFotoCommand}"
+                                        IsEnabled="{Binding EstaActiva}"
+                                        ToolTip="Guardar captura rápida en PNG o JPG">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="&#xE722;"
+                                                   FontFamily="Segoe Fluent Icons"
+                                                   FontSize="12"
+                                                   VerticalAlignment="Center"
+                                                   Margin="0,0,6,0" />
+                                        <TextBlock Text="Capturar" FontSize="12" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+                                <Button Style="{StaticResource SecondaryButtonStyle}"
+                                        Height="28"
+                                        Padding="10,0"
+                                        Command="{Binding AbrirAjustesCamaraCommand}"
+                                        IsEnabled="{Binding EstaActiva}"
+                                        ToolTip="Abrir brillo, contraste y exposición nativos">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="&#xE713;"
+                                                   FontFamily="Segoe Fluent Icons"
+                                                   FontSize="12"
+                                                   VerticalAlignment="Center"
+                                                   Margin="0,0,6,0" />
+                                        <TextBlock Text="Ajustes nativos" FontSize="12" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                </Border>
+            </Grid>
+
+            <!-- INSPECTOR DERECHO POR SECCIÓN -->
+            <Border Grid.Column="2"
+                    Background="{StaticResource BgSurfaceBrush}"
+                    BorderBrush="{StaticResource BorderSubtleBrush}"
+                    BorderThickness="1,0,0,0"
+                    Padding="16">
+                <DockPanel LastChildFill="True">
+
+                    <!-- Tarjeta inferior fija de estado -->
+                    <Border DockPanel.Dock="Bottom"
+                            Background="{StaticResource BgAppBrush}"
+                            BorderBrush="{StaticResource BorderSubtleBrush}"
+                            BorderThickness="1"
+                            CornerRadius="10"
+                            Padding="12"
+                            Margin="0,12,0,0">
+                        <StackPanel>
+                            <TextBlock Text="ESTADO DEL MOTOR"
+                                       FontSize="10"
+                                       FontWeight="SemiBold"
+                                       Foreground="{StaticResource TextSecondaryBrush}" />
+                            <TextBlock Text="{Binding EstadoSistema}"
+                                       TextWrapping="Wrap"
+                                       FontSize="12"
+                                       Foreground="{StaticResource TextPrimaryBrush}"
+                                       Margin="0,4,0,0" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Área desplazable para paneles -->
+                    <ScrollViewer VerticalScrollBarVisibility="Auto"
+                                  HorizontalScrollBarVisibility="Disabled"
+                                  Padding="0,0,8,0">
+                        <Grid>
+                            <!-- SECCIÓN A: CÁMARA -->
+                            <StackPanel Visibility="{Binding EsSeccionCamara, Converter={StaticResource BoolToVis}}">
+                                <TextBlock Text="Configuración de cámara"
+                                           FontSize="16"
+                                           FontWeight="Bold"
+                                           Margin="0,0,0,14" />
+
+                                <Border Style="{StaticResource StudioCardStyle}" Margin="0,0,0,12">
+                                    <StackPanel>
+                                        <TextBlock Text="DISPOSITIVO DE ENTRADA" Style="{StaticResource SectionLabelStyle}" />
+                                        <Grid Margin="0,0,0,14">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="8" />
+                                                <ColumnDefinition Width="36" />
+                                            </Grid.ColumnDefinitions>
+                                            <ComboBox Grid.Column="0"
+                                                      ItemsSource="{Binding Camaras}"
+                                                      SelectedItem="{Binding CamaraSeleccionada}" />
+                                            <Button Grid.Column="2"
+                                                    Style="{StaticResource SecondaryButtonStyle}"
+                                                    Command="{Binding RefrescarCamarasCommand}"
+                                                    ToolTip="Refrescar lista de cámaras">
+                                                <TextBlock Text="&#xE72C;"
+                                                           FontFamily="Segoe Fluent Icons"
+                                                           FontSize="14" />
+                                            </Button>
+                                        </Grid>
+
+                                        <TextBlock Text="SEÑAL (RESOLUCIÓN Y FPS)" Style="{StaticResource SectionLabelStyle}" />
+                                        <ComboBox ItemsSource="{Binding Resoluciones}"
+                                                  SelectedItem="{Binding ResolucionSeleccionada}"
+                                                  Margin="0,0,0,16" />
+
+                                        <Button Style="{StaticResource StartStopButtonStyle}"
+                                                Command="{Binding AlternarCamaraCommand}">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock FontFamily="Segoe Fluent Icons"
+                                                           FontSize="13"
+                                                           VerticalAlignment="Center"
+                                                           Margin="0,0,8,0">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Text" Value="&#xE768;" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding EstaActivaOReintentando}" Value="True">
+                                                                    <Setter Property="Text" Value="&#xE71A;" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                                <TextBlock Text="{Binding TextoBotonInicio}" VerticalAlignment="Center" />
+                                            </StackPanel>
+                                        </Button>
+                                    </StackPanel>
+                                </Border>
+
+                                <Border Style="{StaticResource StudioCardStyle}" Margin="0,0,0,12">
+                                    <StackPanel>
+                                        <TextBlock Text="VISTA PREVIA Y ESTABILIDAD" Style="{StaticResource SectionLabelStyle}" />
+                                        <CheckBox Style="{StaticResource StudioToggleSwitch}"
+                                                  Content="Modo espejo horizontal"
+                                                  IsChecked="{Binding ModoEspejo}"
+                                                  Margin="0,4,0,10" />
+                                        <CheckBox Style="{StaticResource StudioToggleSwitch}"
+                                                  Content="Comparador antes / después"
+                                                  IsChecked="{Binding ComparadorActivo}"
+                                                  Margin="0,0,0,10" />
+                                        <CheckBox Style="{StaticResource StudioToggleSwitch}"
+                                                  Content="Reconexión automática"
+                                                  IsChecked="{Binding ReconexionAutomaticaActiva}"
+                                                  ToolTip="Reintenta conectar cada 3 s si otra aplicación ocupa tu cámara física" />
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- Salida de Cámara Virtual Windows 11 -->
+                                <Border Style="{StaticResource StudioCardStyle}" Margin="0,0,0,12">
+                                    <StackPanel>
+                                        <TextBlock Text="SALIDA VIRTUAL (WINDOWS 11)" Style="{StaticResource SectionLabelStyle}" />
+                                        <CheckBox Style="{StaticResource StudioToggleSwitch}"
+                                                  Content="Cámara Chanchan Virtual"
+                                                  IsChecked="{Binding CamaraVirtualActiva}"
+                                                  Margin="0,4,0,12" />
+
+                                        <Border Background="{StaticResource BgAppBrush}"
+                                                BorderBrush="{StaticResource BorderSubtleBrush}"
+                                                BorderThickness="1"
+                                                CornerRadius="8"
+                                                Padding="10,7"
+                                                Margin="0,0,0,8">
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding EstadoCamaraVirtual}"
+                                                           TextWrapping="Wrap"
+                                                           FontSize="11.5"
+                                                           Foreground="#38BDF8" />
+                                                <TextBlock Text="{Binding MetricasCamaraVirtual}"
+                                                           FontSize="11"
+                                                           Foreground="{StaticResource TextSecondaryBrush}"
+                                                           Margin="0,3,0,0" />
+                                            </StackPanel>
+                                        </Border>
+
+                                        <TextBlock Text="Envía el video ya procesado (sin espejo ni divisor) a Zoom, Teams, Meet y OBS."
+                                                   TextWrapping="Wrap"
+                                                   FontSize="11"
+                                                   Foreground="{StaticResource TextSecondaryBrush}" />
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+
+                            <!-- SECCIÓN B: EFECTOS DE VIDEO E IA -->
+                            <StackPanel Visibility="{Binding EsSeccionEfectos, Converter={StaticResource BoolToVis}}">
+                                <TextBlock Text="Efectos de video e IA"
+                                           FontSize="16"
+                                           FontWeight="Bold"
+                                           Margin="0,0,0,14" />
+
+                                <!-- Tarjeta: Suavizado de piel -->
+                                <Border Style="{StaticResource StudioCardStyle}" Margin="0,0,0,12">
+                                    <StackPanel>
+                                        <TextBlock Text="RETOQUE FACIAL LIGERO" Style="{StaticResource SectionLabelStyle}" />
+                                        <CheckBox Style="{StaticResource StudioToggleSwitch}"
+                                                  Content="Suavizado de piel"
+                                                  IsChecked="{Binding SuavizadoPielActivo}"
+                                                  Margin="0,4,0,12" />
+
+                                        <Grid Margin="0,0,0,4">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Grid.Column="0"
+                                                       Text="Intensidad"
+                                                       FontSize="12"
+                                                       Foreground="{StaticResource TextSecondaryBrush}" />
+                                            <TextBlock Grid.Column="1"
+                                                       Text="{Binding IntensidadSuavizado, StringFormat={}{0}%}"
+                                                       FontSize="12"
+                                                       FontWeight="SemiBold"
+                                                       Foreground="{StaticResource AccentBrush}" />
+                                        </Grid>
+
+                                        <Slider Style="{StaticResource StudioSliderStyle}"
+                                                Minimum="0"
+                                                Maximum="100"
+                                                Value="{Binding IntensidadSuavizado}"
+                                                IsEnabled="{Binding SuavizadoPielActivo}" />
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- Tarjeta: Reemplazo de fondo por IA (DirectML) -->
+                                <Border Style="{StaticResource StudioCardStyle}" Margin="0,0,0,12">
+                                    <StackPanel>
+                                        <TextBlock Text="REEMPLAZO DE FONDO (IA MULTI-GPU)" Style="{StaticResource SectionLabelStyle}" />
+
+                                        <CheckBox Style="{StaticResource StudioToggleSwitch}"
+                                                  Content="Activar fondo virtual"
+                                                  IsChecked="{Binding ReemplazoFondoActivo}"
+                                                  IsEnabled="{Binding ModeloIaCargado}"
+                                                  Margin="0,4,0,12" />
+
+                                        <!-- Estado del modelo ONNX -->
+                                        <Border Background="{StaticResource BgAppBrush}"
+                                                BorderBrush="{StaticResource BorderSubtleBrush}"
+                                                BorderThickness="1"
+                                                CornerRadius="8"
+                                                Padding="10,7"
+                                                Margin="0,0,0,10">
+                                            <TextBlock Text="{Binding EstadoModeloIa}"
+                                                       FontSize="11.5"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       Foreground="{StaticResource AccentBrush}"
+                                                       ToolTip="{Binding EstadoModeloIa}" />
+                                        </Border>
+
+                                        <TextBlock Text="PERFIL DEL MODELO IA" Style="{StaticResource SectionLabelStyle}" />
+                                        <ComboBox ItemsSource="{Binding PerfilesModelo}"
+                                                  SelectedItem="{Binding PerfilModeloSeleccionado}"
+                                                  Margin="0,0,0,10" />
+
+                                        <Button Style="{StaticResource SecondaryButtonStyle}"
+                                                Command="{Binding CargarModeloIaCommand}"
+                                                Margin="0,0,0,14">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="&#xE8E5;"
+                                                           FontFamily="Segoe Fluent Icons"
+                                                           FontSize="13"
+                                                           VerticalAlignment="Center"
+                                                           Margin="0,0,7,0" />
+                                                <TextBlock Text="Cambiar modelo (.onnx)" VerticalAlignment="Center" />
+                                            </StackPanel>
+                                        </Button>
+
+                                        <!-- Precisión de recorte: Umbral -->
+                                        <Grid Margin="0,0,0,2">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Grid.Column="0"
+                                                       Text="Umbral de recorte"
+                                                       FontSize="12"
+                                                       Foreground="{StaticResource TextSecondaryBrush}" />
+                                            <TextBlock Grid.Column="1"
+                                                       Text="{Binding UmbralRecorte, StringFormat={}{0}%}"
+                                                       FontSize="12"
+                                                       FontWeight="SemiBold"
+                                                       Foreground="{StaticResource AccentBrush}" />
+                                        </Grid>
+                                        <Slider Style="{StaticResource StudioSliderStyle}"
+                                                Minimum="0"
+                                                Maximum="100"
+                                                Value="{Binding UmbralRecorte}"
+                                                IsEnabled="{Binding ReemplazoFondoActivo}"
+                                                Margin="0,0,0,10" />
+
+                                        <!-- Precisión de recorte: Suavizado de borde -->
+                                        <Grid Margin="0,0,0,2">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Grid.Column="0"
+                                                       Text="Suavizado de borde"
+                                                       FontSize="12"
+                                                       Foreground="{StaticResource TextSecondaryBrush}" />
+                                            <TextBlock Grid.Column="1"
+                                                       Text="{Binding SuavizadoBorde, StringFormat={}{0}%}"
+                                                       FontSize="12"
+                                                       FontWeight="SemiBold"
+                                                       Foreground="{StaticResource AccentBrush}" />
+                                        </Grid>
+                                        <Slider Style="{StaticResource StudioSliderStyle}"
+                                                Minimum="0"
+                                                Maximum="100"
+                                                Value="{Binding SuavizadoBorde}"
+                                                IsEnabled="{Binding ReemplazoFondoActivo}"
+                                                Margin="0,0,0,14" />
+
+                                        <TextBlock Text="ORIGEN DEL FONDO" Style="{StaticResource SectionLabelStyle}" />
+
+                                        <Grid Margin="0,0,0,8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="8" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <Button Grid.Column="0"
+                                                    Style="{StaticResource SecondaryButtonStyle}"
+                                                    Command="{Binding SeleccionarImagenFondoCommand}"
+                                                    ToolTip="Usar imagen PNG o JPG">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Text="&#xEB9F;"
+                                                               FontFamily="Segoe Fluent Icons"
+                                                               FontSize="13"
+                                                               VerticalAlignment="Center"
+                                                               Margin="0,0,6,0" />
+                                                    <TextBlock Text="Imagen" VerticalAlignment="Center" />
+                                                </StackPanel>
+                                            </Button>
+                                            <Button Grid.Column="2"
+                                                    Style="{StaticResource SecondaryButtonStyle}"
+                                                    Command="{Binding SeleccionarVideoFondoCommand}"
+                                                    ToolTip="Usar video MP4 en bucle">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Text="&#xE714;"
+                                                               FontFamily="Segoe Fluent Icons"
+                                                               FontSize="13"
+                                                               VerticalAlignment="Center"
+                                                               Margin="0,0,6,0" />
+                                                    <TextBlock Text="Video MP4" VerticalAlignment="Center" />
+                                                </StackPanel>
+                                            </Button>
+                                        </Grid>
+
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Grid.Column="0"
+                                                       Text="{Binding NombreFondoActual}"
+                                                       FontSize="11.5"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       VerticalAlignment="Center"
+                                                       Foreground="{StaticResource TextSecondaryBrush}" />
+                                            <Button Grid.Column="1"
+                                                    Style="{StaticResource SecondaryButtonStyle}"
+                                                    Height="26"
+                                                    Padding="8,0"
+                                                    Margin="8,0,0,0"
+                                                    Command="{Binding QuitarFondoCommand}"
+                                                    Content="Quitar"
+                                                    FontSize="11" />
+                                        </Grid>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+
+                            <!-- SECCIÓN C: PROCESADOR DE ARCHIVOS MP4 -->
+                            <StackPanel Visibility="{Binding EsSeccionArchivos, Converter={StaticResource BoolToVis}}">
+                                <TextBlock Text="Procesador de archivos MP4"
+                                           FontSize="16"
+                                           FontWeight="Bold"
+                                           Margin="0,0,0,14" />
+
+                                <Border Style="{StaticResource StudioCardStyle}" Margin="0,0,0,12">
+                                    <StackPanel>
+                                        <TextBlock Text="VIDEO DE ENTRADA" Style="{StaticResource SectionLabelStyle}" />
+                                        <Button Style="{StaticResource SecondaryButtonStyle}"
+                                                Command="{Binding SeleccionarVideoEntradaCommand}"
+                                                Margin="0,0,0,6">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="&#xE8E5;"
+                                                           FontFamily="Segoe Fluent Icons"
+                                                           FontSize="13"
+                                                           VerticalAlignment="Center"
+                                                           Margin="0,0,7,0" />
+                                                <TextBlock Text="Elegir video MP4" VerticalAlignment="Center" />
+                                            </StackPanel>
+                                        </Button>
+                                        <TextBlock Text="{Binding NombreVideoEntrada}"
+                                                   FontSize="11.5"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   Foreground="{StaticResource TextSecondaryBrush}"
+                                                   ToolTip="{Binding RutaVideoEntrada}"
+                                                   Margin="0,0,0,12" />
+
+                                        <TextBlock Text="ARCHIVO DE SALIDA" Style="{StaticResource SectionLabelStyle}" />
+                                        <Button Style="{StaticResource SecondaryButtonStyle}"
+                                                Command="{Binding SeleccionarVideoSalidaCommand}"
+                                                Margin="0,0,0,6">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="&#xE74E;"
+                                                           FontFamily="Segoe Fluent Icons"
+                                                           FontSize="13"
+                                                           VerticalAlignment="Center"
+                                                           Margin="0,0,7,0" />
+                                                <TextBlock Text="Cambiar destino (.mp4)" VerticalAlignment="Center" />
+                                            </StackPanel>
+                                        </Button>
+                                        <TextBlock Text="{Binding NombreVideoSalida}"
+                                                   FontSize="11.5"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   Foreground="{StaticResource TextSecondaryBrush}"
+                                                   ToolTip="{Binding RutaVideoSalida}"
+                                                   Margin="0,0,0,12" />
+
+                                        <Border Background="{StaticResource BgAppBrush}"
+                                                BorderBrush="{StaticResource BorderSubtleBrush}"
+                                                BorderThickness="1"
+                                                CornerRadius="8"
+                                                Padding="10,7">
+                                            <TextBlock Text="{Binding EstadoMotorAudioMp4}"
+                                                       TextWrapping="Wrap"
+                                                       FontSize="11"
+                                                       Foreground="#38BDF8" />
+                                        </Border>
+                                    </StackPanel>
+                                </Border>
+
+                                <Border Style="{StaticResource StudioCardStyle}" Margin="0,0,0,12">
+                                    <StackPanel>
+                                        <TextBlock Text="EFECTOS QUE SE APLICARÁN" Style="{StaticResource SectionLabelStyle}" />
+                                        <TextBlock Text="{Binding ResumenEfectosArchivo}"
+                                                   TextWrapping="Wrap"
+                                                   FontSize="12"
+                                                   Foreground="{StaticResource TextPrimaryBrush}"
+                                                   Margin="0,0,0,10" />
+                                        <Button Style="{StaticResource SecondaryButtonStyle}"
+                                                Command="{Binding CambiarSeccionCommand}"
+                                                CommandParameter="Efectos"
+                                                Content="Ajustar efectos e IA" />
+                                    </StackPanel>
+                                </Border>
+
+                                <Border Style="{StaticResource StudioCardStyle}" Margin="0,0,0,12">
+                                    <StackPanel>
+                                        <TextBlock Text="EXPORTACIÓN" Style="{StaticResource SectionLabelStyle}" />
+
+                                        <Grid Margin="0,0,0,6">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Grid.Column="0"
+                                                       Text="Progreso"
+                                                       FontSize="12"
+                                                       Foreground="{StaticResource TextSecondaryBrush}" />
+                                            <TextBlock Grid.Column="1"
+                                                       Text="{Binding ProgresoArchivo, StringFormat={}{0:0}%}"
+                                                       FontSize="12"
+                                                       FontWeight="SemiBold"
+                                                       Foreground="{StaticResource AccentBrush}" />
+                                        </Grid>
+
+                                        <ProgressBar Minimum="0"
+                                                     Maximum="100"
+                                                     Value="{Binding ProgresoArchivo}"
+                                                     Height="8"
+                                                     Background="{StaticResource BgAppBrush}"
+                                                     Foreground="{StaticResource AccentBrush}"
+                                                     BorderThickness="0"
+                                                     Margin="0,0,0,10" />
+
+                                        <TextBlock Text="{Binding EstadoArchivo}"
+                                                   TextWrapping="Wrap"
+                                                   FontSize="11.5"
+                                                   Foreground="{StaticResource TextSecondaryBrush}"
+                                                   Margin="0,0,0,12" />
+
+                                        <Button Style="{StaticResource PrimaryButtonStyle}"
+                                                Command="{Binding ProcesarVideoArchivoCommand}"
+                                                IsEnabled="{Binding PuedeProcesarArchivo}"
+                                                Margin="0,0,0,8">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="&#xE768;"
+                                                           FontFamily="Segoe Fluent Icons"
+                                                           FontSize="13"
+                                                           VerticalAlignment="Center"
+                                                           Margin="0,0,8,0" />
+                                                <TextBlock Text="Procesar video MP4" VerticalAlignment="Center" />
+                                            </StackPanel>
+                                        </Button>
+
+                                        <Button Style="{StaticResource SecondaryButtonStyle}"
+                                                Command="{Binding CancelarProcesoArchivoCommand}"
+                                                Visibility="{Binding ProcesandoArchivo, Converter={StaticResource BoolToVis}}"
+                                                Content="Cancelar procesamiento"
+                                                Margin="0,0,0,8" />
+
+                                        <Button Style="{StaticResource SecondaryButtonStyle}"
+                                                Command="{Binding AbrirCarpetaSalidaArchivoCommand}"
+                                                Visibility="{Binding ArchivoExportadoListo, Converter={StaticResource BoolToVis}}"
+                                                Content="Abrir en el Explorador" />
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+
+                            <!-- SECCIÓN D: ATAJOS GLOBALES Y AUTOMATIZACIÓN LOCAL -->
+                            <StackPanel Visibility="{Binding EsSeccionSistema, Converter={StaticResource BoolToVis}}">
+                                <TextBlock Text="Atajos y automatización"
+                                           FontSize="16"
+                                           FontWeight="Bold"
+                                           Margin="0,0,0,14" />
+
+                                <!-- Tarjeta: Atajos globales de teclado -->
+                                <Border Style="{StaticResource StudioCardStyle}" Margin="0,0,0,12">
+                                    <StackPanel>
+                                        <TextBlock Text="ATAJOS GLOBALES (SEGUNDO PLANO)" Style="{StaticResource SectionLabelStyle}" />
+                                        <CheckBox Style="{StaticResource StudioToggleSwitch}"
+                                                  Content="Activar atajos globales"
+                                                  IsChecked="{Binding AtajosGlobalesActivos}"
+                                                  Margin="0,4,0,10" />
+
+                                        <Border Background="{StaticResource BgAppBrush}"
+                                                BorderBrush="{StaticResource BorderSubtleBrush}"
+                                                BorderThickness="1"
+                                                CornerRadius="8"
+                                                Padding="10,7"
+                                                Margin="0,0,0,12">
+                                            <TextBlock Text="{Binding EstadoAtajosGlobales}"
+                                                       TextWrapping="Wrap"
+                                                       FontSize="11.5"
+                                                       Foreground="{StaticResource AccentBrush}" />
+                                        </Border>
+
+                                        <Grid Margin="0,0,0,8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="118" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="Fondo virtual" FontSize="12" VerticalAlignment="Center" Foreground="{StaticResource TextSecondaryBrush}" />
+                                            <TextBox Grid.Column="1" Style="{StaticResource StudioTextBoxStyle}" Text="{Binding AtajoFondo, UpdateSourceTrigger=PropertyChanged}" />
+                                        </Grid>
+
+                                        <Grid Margin="0,0,0,8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="118" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="Suavizado de piel" FontSize="12" VerticalAlignment="Center" Foreground="{StaticResource TextSecondaryBrush}" />
+                                            <TextBox Grid.Column="1" Style="{StaticResource StudioTextBoxStyle}" Text="{Binding AtajoPiel, UpdateSourceTrigger=PropertyChanged}" />
+                                        </Grid>
+
+                                        <Grid Margin="0,0,0,8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="118" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="Cámara virtual" FontSize="12" VerticalAlignment="Center" Foreground="{StaticResource TextSecondaryBrush}" />
+                                            <TextBox Grid.Column="1" Style="{StaticResource StudioTextBoxStyle}" Text="{Binding AtajoCamaraVirtual, UpdateSourceTrigger=PropertyChanged}" />
+                                        </Grid>
+
+                                        <Grid Margin="0,0,0,8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="118" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="Comparador" FontSize="12" VerticalAlignment="Center" Foreground="{StaticResource TextSecondaryBrush}" />
+                                            <TextBox Grid.Column="1" Style="{StaticResource StudioTextBoxStyle}" Text="{Binding AtajoComparador, UpdateSourceTrigger=PropertyChanged}" />
+                                        </Grid>
+
+                                        <Grid Margin="0,0,0,12">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="118" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="Captura rápida" FontSize="12" VerticalAlignment="Center" Foreground="{StaticResource TextSecondaryBrush}" />
+                                            <TextBox Grid.Column="1" Style="{StaticResource StudioTextBoxStyle}" Text="{Binding AtajoCaptura, UpdateSourceTrigger=PropertyChanged}" />
+                                        </Grid>
+
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="8" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <Button Grid.Column="0"
+                                                    Style="{StaticResource PrimaryButtonStyle}"
+                                                    Command="{Binding AplicarAtajosGlobalesCommand}"
+                                                    Content="Aplicar atajos" />
+                                            <Button Grid.Column="2"
+                                                    Style="{StaticResource SecondaryButtonStyle}"
+                                                    Padding="10,0"
+                                                    Command="{Binding RestaurarAtajosDefectoCommand}"
+                                                    Content="Restaurar" />
+                                        </Grid>
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- Tarjeta: Automatización local (API HTTP) -->
+                                <Border Style="{StaticResource StudioCardStyle}" Margin="0,0,0,12">
+                                    <StackPanel>
+                                        <TextBlock Text="AUTOMATIZACIÓN LOCAL (API HTTP)" Style="{StaticResource SectionLabelStyle}" />
+                                        <CheckBox Style="{StaticResource StudioToggleSwitch}"
+                                                  Content="Activar servidor local"
+                                                  IsChecked="{Binding ApiLocalActiva}"
+                                                  Margin="0,4,0,10" />
+
+                                        <Border Background="{StaticResource BgAppBrush}"
+                                                BorderBrush="{StaticResource BorderSubtleBrush}"
+                                                BorderThickness="1"
+                                                CornerRadius="8"
+                                                Padding="10,7"
+                                                Margin="0,0,0,10">
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding EstadoApiLocal}"
+                                                           TextWrapping="Wrap"
+                                                           FontSize="11.5"
+                                                           Foreground="#38BDF8" />
+                                                <TextBlock Text="{Binding UrlApiLocal}"
+                                                           FontSize="11"
+                                                           Foreground="{StaticResource TextSecondaryBrush}"
+                                                           Margin="0,3,0,0" />
+                                            </StackPanel>
+                                        </Border>
+
+                                        <Grid Margin="0,0,0,10">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="8" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBox Grid.Column="0"
+                                                     Style="{StaticResource StudioTextBoxStyle}"
+                                                     Text="{Binding PuertoApiLocal, UpdateSourceTrigger=PropertyChanged}"
+                                                     ToolTip="Puerto TCP local (1024 a 65535)" />
+                                            <Button Grid.Column="2"
+                                                    Style="{StaticResource SecondaryButtonStyle}"
+                                                    Padding="12,0"
+                                                    Command="{Binding AplicarPuertoApiLocalCommand}"
+                                                    Content="Aplicar puerto" />
+                                        </Grid>
+
+                                        <Button Style="{StaticResource SecondaryButtonStyle}"
+                                                Command="{Binding CopiarComandoPruebaApiCommand}"
+                                                Content="Copiar prueba PowerShell"
+                                                Margin="0,0,0,8" />
+
+                                        <TextBlock Text="Rutas: GET /api/status · POST /api/toggle/fondo, piel, vcam, comparador, espejo, camara · POST /api/captura · POST /api/action"
+                                                   TextWrapping="Wrap"
+                                                   FontSize="10.5"
+                                                   Foreground="{StaticResource TextSecondaryBrush}" />
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </Grid>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+        </Grid>
     </Grid>
 </Window>

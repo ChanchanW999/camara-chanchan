@@ -1,0 +1,8 @@
+LIBRARY CamaraChanchan.VirtualCam.dll
+EXPORTS
+    DllCanUnloadNow          PRIVATE
+    DllGetClassObject        PRIVATE
+    DllRegisterServer        PRIVATE
+    DllUnregisterServer      PRIVATE
+    VCam_StartVirtualCamera
+    VCam_StopVirtualCamera
