@@ -1,4 +1,9 @@
 <Solution>
+  <Configurations>
+    <Platform Name="Any CPU" />
+    <Platform Name="x64" />
+    <Platform Name="x86" />
+  </Configurations>
   <Folder Name="/src/">
     <Project Path="src/CamaraChanchan.Audio/CamaraChanchan.Audio.csproj" />
     <Project Path="src/CamaraChanchan.Core/CamaraChanchan.Core.csproj" />
@@ -9,4 +14,5 @@
   <Folder Name="/tests/">
     <Project Path="tests/CamaraChanchan.Tests/CamaraChanchan.Tests.csproj" />
   </Folder>
+  <Project Path="src/CamaraChanchan.VirtualCam/CamaraChanchan.VirtualCam.vcxproj" Id="c571aa35-9198-431a-976c-68502c93dbef" />
 </Solution>
