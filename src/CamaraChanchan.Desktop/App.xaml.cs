@@ -1,5 +1,8 @@
 ﻿using System.Windows;
+using CamaraChanchan.Core.Contracts;
 using CamaraChanchan.Desktop.ViewModels;
+using CamaraChanchan.Infrastructure.Telemetry;
+using CamaraChanchan.Video.Capture;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace CamaraChanchan.Desktop;
@@ -17,6 +20,10 @@ public partial class App : Application
 
     private static void ConfigureServices(IServiceCollection services)
     {
+        // Servicios de video e infraestructura
+        services.AddSingleton<ICapturadorCamara, OpenCvCapturadorCamara>();
+        services.AddSingleton<IMonitorGpu, WindowsGpuMonitor>();
+
         // ViewModels
         services.AddSingleton<MainViewModel>();
 
