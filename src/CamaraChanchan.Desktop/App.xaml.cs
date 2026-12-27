@@ -2,6 +2,7 @@
 using CamaraChanchan.Core.Contracts;
 using CamaraChanchan.Desktop.Services;
 using CamaraChanchan.Desktop.ViewModels;
+using CamaraChanchan.Infrastructure.Persistence;
 using CamaraChanchan.Infrastructure.Telemetry;
 using CamaraChanchan.Video.AI;
 using CamaraChanchan.Video.Capture;
@@ -30,6 +31,7 @@ public partial class App : Application
         services.AddSingleton<IPipelineVideo, MotorPipelineVideo>();
         services.AddSingleton<ISalidaCamaraVirtual, SalidaCamaraVirtualWindows>();
         services.AddSingleton<IMonitorGpu, WindowsGpuMonitor>();
+        services.AddSingleton<IAlmacenPerfil, AlmacenPerfilJson>();
         services.AddSingleton<IDialogoArchivos, DialogoArchivosWindows>();
 
         // ViewModels
@@ -49,6 +51,10 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        // Guardar perfil y cancelar cualquier reconexión activa antes de cerrar
+        var vm = _serviceProvider.GetService<MainViewModel>();
+        vm?.PrepararCierre();
+
         // Detener primero los hilos productores y la salida virtual antes de liberar memoria nativa
         _serviceProvider.GetService<ICapturadorCamara>()?.DetenerAsync().GetAwaiter().GetResult();
         _serviceProvider.GetService<ISalidaCamaraVirtual>()?.Detener();

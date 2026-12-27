@@ -1,4 +1,4 @@
-LIBRARY CamaraChanchan.VirtualCam
+LIBRARY CamaraChanchan.VirtualCam.dll
 EXPORTS
     DllCanUnloadNow          PRIVATE
     DllGetClassObject        PRIVATE

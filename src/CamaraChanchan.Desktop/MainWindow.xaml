@@ -15,7 +15,7 @@
 
         <Style x:Key="StartStopButtonStyle" TargetType="Button" BasedOn="{StaticResource PrimaryButtonStyle}">
             <Style.Triggers>
-                <DataTrigger Binding="{Binding EstaActiva}" Value="True">
+                <DataTrigger Binding="{Binding EstaActivaOReintentando}" Value="True">
                     <Setter Property="Background" Value="{StaticResource DangerBrush}" />
                     <Setter Property="Foreground" Value="White" />
                 </DataTrigger>
@@ -117,6 +117,9 @@
                                             <DataTrigger Binding="{Binding EstaActiva}" Value="True">
                                                 <Setter Property="Fill" Value="{StaticResource AccentBrush}" />
                                             </DataTrigger>
+                                            <DataTrigger Binding="{Binding EstaReintentando}" Value="True">
+                                                <Setter Property="Fill" Value="#F59E0B" />
+                                            </DataTrigger>
                                         </Style.Triggers>
                                     </Style>
                                 </Ellipse.Style>
@@ -130,6 +133,10 @@
                                             <DataTrigger Binding="{Binding EstaActiva}" Value="True">
                                                 <Setter Property="Text" Value="CÁMARA EN VIVO" />
                                                 <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding EstaReintentando}" Value="True">
+                                                <Setter Property="Text" Value="RECONECTANDO" />
+                                                <Setter Property="Foreground" Value="#F59E0B" />
                                             </DataTrigger>
                                         </Style.Triggers>
                                     </Style>
@@ -274,7 +281,7 @@
                             Background="Transparent"
                             Opacity="0.4"
                             Margin="0,0,0,8"
-                            ToolTip="Procesador MP4 (v1.0)">
+                            ToolTip="Procesador MP4 (siguiente rama)">
                         <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
                             <TextBlock Text="&#xE714;"
                                        FontFamily="Segoe Fluent Icons"
@@ -379,6 +386,36 @@
                             </StackPanel>
                         </Border>
 
+                        <!-- Píldora flotante del Comparador Antes / Después -->
+                        <Border Background="#CC0F141F"
+                                BorderBrush="#33FFFFFF"
+                                BorderThickness="1"
+                                CornerRadius="10"
+                                Padding="12,5"
+                                Margin="0,14,14,0"
+                                HorizontalAlignment="Right"
+                                VerticalAlignment="Top"
+                                Visibility="{Binding ComparadorActivo, Converter={StaticResource BoolToVis}}">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock Text="ANTES"
+                                           FontSize="10.5"
+                                           FontWeight="Bold"
+                                           Foreground="{StaticResource TextSecondaryBrush}"
+                                           VerticalAlignment="Center" />
+                                <Slider Style="{StaticResource StudioSliderStyle}"
+                                        Width="140"
+                                        Minimum="5"
+                                        Maximum="95"
+                                        Value="{Binding PosicionComparador}"
+                                        Margin="10,0" />
+                                <TextBlock Text="DESPUÉS"
+                                           FontSize="10.5"
+                                           FontWeight="Bold"
+                                           Foreground="{StaticResource AccentBrush}"
+                                           VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Border>
+
                         <!-- Barra flotante inferior -->
                         <Border Background="#CC111622"
                                 BorderBrush="#33FFFFFF"
@@ -394,7 +431,23 @@
                                            FontSize="12"
                                            VerticalAlignment="Center"
                                            Margin="4,0,12,0" />
-                                <Border Width="1" Height="16" Background="{StaticResource BorderSubtleBrush}" Margin="0,0,12,0" />
+                                <Border Width="1" Height="16" Background="{StaticResource BorderSubtleBrush}" Margin="0,0,10,0" />
+                                <Button Style="{StaticResource SecondaryButtonStyle}"
+                                        Height="28"
+                                        Padding="10,0"
+                                        Margin="0,0,8,0"
+                                        Command="{Binding CapturarFotoCommand}"
+                                        IsEnabled="{Binding EstaActiva}"
+                                        ToolTip="Guardar captura rápida en PNG o JPG">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="&#xE722;"
+                                                   FontFamily="Segoe Fluent Icons"
+                                                   FontSize="12"
+                                                   VerticalAlignment="Center"
+                                                   Margin="0,0,6,0" />
+                                        <TextBlock Text="Capturar" FontSize="12" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
                                 <Button Style="{StaticResource SecondaryButtonStyle}"
                                         Height="28"
                                         Padding="10,0"
@@ -495,7 +548,7 @@
                                                         <Style TargetType="TextBlock">
                                                             <Setter Property="Text" Value="&#xE768;" />
                                                             <Style.Triggers>
-                                                                <DataTrigger Binding="{Binding EstaActiva}" Value="True">
+                                                                <DataTrigger Binding="{Binding EstaActivaOReintentando}" Value="True">
                                                                     <Setter Property="Text" Value="&#xE71A;" />
                                                                 </DataTrigger>
                                                             </Style.Triggers>
@@ -510,15 +563,23 @@
 
                                 <Border Style="{StaticResource StudioCardStyle}" Margin="0,0,0,12">
                                     <StackPanel>
-                                        <TextBlock Text="VISTA PREVIA" Style="{StaticResource SectionLabelStyle}" />
+                                        <TextBlock Text="VISTA PREVIA Y ESTABILIDAD" Style="{StaticResource SectionLabelStyle}" />
                                         <CheckBox Style="{StaticResource StudioToggleSwitch}"
                                                   Content="Modo espejo horizontal"
                                                   IsChecked="{Binding ModoEspejo}"
-                                                  Margin="0,4,0,0" />
+                                                  Margin="0,4,0,10" />
+                                        <CheckBox Style="{StaticResource StudioToggleSwitch}"
+                                                  Content="Comparador antes / después"
+                                                  IsChecked="{Binding ComparadorActivo}"
+                                                  Margin="0,0,0,10" />
+                                        <CheckBox Style="{StaticResource StudioToggleSwitch}"
+                                                  Content="Reconexión automática"
+                                                  IsChecked="{Binding ReconexionAutomaticaActiva}"
+                                                  ToolTip="Reintenta conectar cada 3 s si otra aplicación ocupa tu cámara física" />
                                     </StackPanel>
                                 </Border>
 
-                                <!-- Nueva Tarjeta: Salida de Cámara Virtual Windows 11 -->
+                                <!-- Salida de Cámara Virtual Windows 11 -->
                                 <Border Style="{StaticResource StudioCardStyle}" Margin="0,0,0,12">
                                     <StackPanel>
                                         <TextBlock Text="SALIDA VIRTUAL (WINDOWS 11)" Style="{StaticResource SectionLabelStyle}" />
@@ -545,7 +606,7 @@
                                             </StackPanel>
                                         </Border>
 
-                                        <TextBlock Text="Envía el video ya procesado (sin espejo) a Zoom, Teams, Meet y OBS mediante memoria compartida."
+                                        <TextBlock Text="Envía el video ya procesado (sin espejo ni divisor) a Zoom, Teams, Meet y OBS."
                                                    TextWrapping="Wrap"
                                                    FontSize="11"
                                                    Foreground="{StaticResource TextSecondaryBrush}" />

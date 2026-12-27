@@ -7,6 +7,13 @@
 #include <string>
 
 #include "VirtualCameraSource.h"
+#pragma comment(lib, "mfplat.lib")
+#pragma comment(lib, "mfuuid.lib")
+#pragma comment(lib, "mf.lib")
+#pragma comment(lib, "mfsensorgroup.lib")
+#pragma comment(lib, "ole32.lib")
+#pragma comment(lib, "advapi32.lib")
+#pragma comment(lib, "shell32.lib")
 
 std::atomic<long> g_dllRefCount{ 0 };
 static HMODULE g_hModule = nullptr;

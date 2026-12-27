@@ -25,15 +25,25 @@ public partial class MainViewModel : ObservableObject
     private readonly ISegmentadorFondo _segmentador;
     private readonly ISalidaCamaraVirtual _salidaVirtual;
     private readonly IMonitorGpu _monitorGpu;
+    private readonly IAlmacenPerfil _almacenPerfil;
     private readonly IDialogoArchivos _dialogoArchivos;
+    private readonly DispatcherTimer _timerGuardadoPerfil;
     private readonly Lock _bufferLock = new();
 
-    private byte[] _bufferStaging = [];
+    private byte[] _bufferProcesado = [];
+    private byte[] _bufferComparador = [];
     private int _stagingAncho;
     private int _stagingAlto;
     private int _stagingStride;
     private int _renderPendiente;
+    private bool _renderUsarComparador;
+
     private string? _rutaModeloActual;
+    private bool _cargandoPerfil;
+    private bool _usuarioDetuvoManualmente;
+    private string? _nombreCamaraReconexion;
+    private int _indiceCamaraReconexion;
+    private CancellationTokenSource? _reconexionCts;
 
     public IReadOnlyList<OpcionPerfilModelo> PerfilesModelo { get; } =
     [
@@ -71,11 +81,26 @@ public partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(TextoBotonInicio))]
+    [NotifyPropertyChangedFor(nameof(EstaActivaOReintentando))]
     private bool _estaActiva;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TextoBotonInicio))]
+    [NotifyPropertyChangedFor(nameof(EstaActivaOReintentando))]
+    private bool _estaReintentando;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(EscalaEspejoX))]
     private bool _modoEspejo = true;
+
+    [ObservableProperty]
+    private bool _reconexionAutomaticaActiva = true;
+
+    [ObservableProperty]
+    private bool _comparadorActivo;
+
+    [ObservableProperty]
+    private int _posicionComparador = 50;
 
     [ObservableProperty]
     private bool _mostrarAvisoEstado = true;
@@ -134,7 +159,12 @@ public partial class MainViewModel : ObservableObject
     public ObservableCollection<DispositivoCamara> Camaras { get; } = [];
     public IReadOnlyList<ConfiguracionVideo> Resoluciones => ConfiguracionVideo.PresetsPredeterminados;
 
-    public string TextoBotonInicio => EstaActiva ? "Detener cámara" : "Iniciar cámara";
+    public bool EstaActivaOReintentando => EstaActiva || EstaReintentando;
+
+    public string TextoBotonInicio => EstaActiva
+        ? "Detener cámara"
+        : (EstaReintentando ? "Cancelar reconexión" : "Iniciar cámara");
+
     public double EscalaEspejoX => ModoEspejo ? -1.0 : 1.0;
     public bool EsSeccionCamara => SeccionActiva == "Camara";
     public bool EsSeccionEfectos => SeccionActiva == "Efectos";
@@ -145,6 +175,7 @@ public partial class MainViewModel : ObservableObject
         ISegmentadorFondo segmentador,
         ISalidaCamaraVirtual salidaVirtual,
         IMonitorGpu monitorGpu,
+        IAlmacenPerfil almacenPerfil,
         IDialogoArchivos dialogoArchivos)
     {
         _capturador = capturador;
@@ -152,8 +183,19 @@ public partial class MainViewModel : ObservableObject
         _segmentador = segmentador;
         _salidaVirtual = salidaVirtual;
         _monitorGpu = monitorGpu;
+        _almacenPerfil = almacenPerfil;
         _dialogoArchivos = dialogoArchivos;
         _perfilModeloSeleccionado = PerfilesModelo[0];
+
+        _timerGuardadoPerfil = new DispatcherTimer
+        {
+            Interval = TimeSpan.FromMilliseconds(400)
+        };
+        _timerGuardadoPerfil.Tick += (_, _) =>
+        {
+            _timerGuardadoPerfil.Stop();
+            GuardarPerfilInmediato();
+        };
 
         _capturador.FotogramaCapturado += OnFotogramaCapturado;
         _capturador.EstadoCambiado += OnEstadoCambiado;
@@ -164,16 +206,57 @@ public partial class MainViewModel : ObservableObject
         _monitorGpu.TelemetriaActualizada += OnTelemetriaGpuActualizada;
         _monitorGpu.Iniciar();
 
-        IntentarAutocargarModelo();
         RefrescarCamaras();
+        CargarPerfilGuardado();
         SincronizarEfectos();
     }
 
-    partial void OnSuavizadoPielActivoChanged(bool value) => SincronizarEfectos();
-    partial void OnIntensidadSuavizadoChanged(int value) => SincronizarEfectos();
-    partial void OnReemplazoFondoActivoChanged(bool value) => SincronizarEfectos();
-    partial void OnUmbralRecorteChanged(int value) => SincronizarEfectos();
-    partial void OnSuavizadoBordeChanged(int value) => SincronizarEfectos();
+    public void PrepararCierre()
+    {
+        _usuarioDetuvoManualmente = true;
+        CancelarReconexion();
+        _timerGuardadoPerfil.Stop();
+        GuardarPerfilInmediato();
+    }
+
+    partial void OnCamaraSeleccionadaChanged(DispositivoCamara? value) => ProgramarGuardadoPerfil();
+    partial void OnResolucionSeleccionadaChanged(ConfiguracionVideo value) => ProgramarGuardadoPerfil();
+    partial void OnModoEspejoChanged(bool value) => ProgramarGuardadoPerfil();
+    partial void OnReconexionAutomaticaActivaChanged(bool value)
+    {
+        if (!value) CancelarReconexion();
+        ProgramarGuardadoPerfil();
+    }
+
+    partial void OnSuavizadoPielActivoChanged(bool value)
+    {
+        SincronizarEfectos();
+        ProgramarGuardadoPerfil();
+    }
+
+    partial void OnIntensidadSuavizadoChanged(int value)
+    {
+        SincronizarEfectos();
+        ProgramarGuardadoPerfil();
+    }
+
+    partial void OnReemplazoFondoActivoChanged(bool value)
+    {
+        SincronizarEfectos();
+        ProgramarGuardadoPerfil();
+    }
+
+    partial void OnUmbralRecorteChanged(int value)
+    {
+        SincronizarEfectos();
+        ProgramarGuardadoPerfil();
+    }
+
+    partial void OnSuavizadoBordeChanged(int value)
+    {
+        SincronizarEfectos();
+        ProgramarGuardadoPerfil();
+    }
 
     partial void OnCamaraVirtualActivaChanged(bool value)
     {
@@ -192,10 +275,132 @@ public partial class MainViewModel : ObservableObject
 
     partial void OnPerfilModeloSeleccionadoChanged(OpcionPerfilModelo value)
     {
+        if (_cargandoPerfil)
+            return;
+
         if (!string.IsNullOrWhiteSpace(_rutaModeloActual) && File.Exists(_rutaModeloActual))
         {
             CargarModeloDesdeRuta(_rutaModeloActual, value.Perfil);
         }
+
+        ProgramarGuardadoPerfil();
+    }
+
+    private void CargarPerfilGuardado()
+    {
+        _cargandoPerfil = true;
+        try
+        {
+            var perfil = _almacenPerfil.Cargar();
+
+            ModoEspejo = perfil.ModoEspejo;
+            ReconexionAutomaticaActiva = perfil.ReconexionAutomaticaActiva;
+            SuavizadoPielActivo = perfil.SuavizadoPielActivo;
+            IntensidadSuavizado = Math.Clamp(perfil.IntensidadSuavizado, 0, 100);
+            UmbralRecorte = Math.Clamp(perfil.UmbralRecorte, 0, 100);
+            SuavizadoBorde = Math.Clamp(perfil.SuavizadoBorde, 0, 100);
+
+            var opcionPerfil = PerfilesModelo.FirstOrDefault(p => p.Perfil == perfil.PerfilModeloIa);
+            if (opcionPerfil is not null)
+            {
+                PerfilModeloSeleccionado = opcionPerfil;
+            }
+
+            if (!string.IsNullOrWhiteSpace(perfil.EtiquetaResolucion))
+            {
+                var preset = Resoluciones.FirstOrDefault(r =>
+                    string.Equals(r.Etiqueta, perfil.EtiquetaResolucion, StringComparison.OrdinalIgnoreCase));
+                if (preset is not null)
+                {
+                    ResolucionSeleccionada = preset;
+                }
+            }
+
+            if (Camaras.Count > 0)
+            {
+                var camaraGuardada = !string.IsNullOrWhiteSpace(perfil.NombreUltimaCamara)
+                    ? Camaras.FirstOrDefault(c => string.Equals(c.Nombre, perfil.NombreUltimaCamara, StringComparison.OrdinalIgnoreCase))
+                    : null;
+
+                camaraGuardada ??= Camaras.FirstOrDefault(c => c.Indice == perfil.IndiceUltimaCamara);
+                if (camaraGuardada is not null)
+                {
+                    CamaraSeleccionada = camaraGuardada;
+                }
+            }
+
+            // Cargar modelo IA guardado o autocargar desde models\
+            var modeloCargado = false;
+            if (!string.IsNullOrWhiteSpace(perfil.RutaModeloIa) && File.Exists(perfil.RutaModeloIa))
+            {
+                CargarModeloDesdeRuta(perfil.RutaModeloIa, PerfilModeloSeleccionado.Perfil);
+                modeloCargado = ModeloIaCargado;
+            }
+
+            if (!modeloCargado)
+            {
+                IntentarAutocargarModelo();
+            }
+
+            // Restaurar fondo si el archivo sigue existiendo en disco
+            if (perfil.TipoFondo != TipoFondo.Ninguno &&
+                !string.IsNullOrWhiteSpace(perfil.RutaFondo) &&
+                File.Exists(perfil.RutaFondo))
+            {
+                TipoFondoSeleccionado = perfil.TipoFondo;
+                RutaFondoSeleccionado = perfil.RutaFondo;
+                NombreFondoActual = perfil.TipoFondo == TipoFondo.Imagen
+                    ? $"Imagen: {Path.GetFileName(perfil.RutaFondo)}"
+                    : $"Video: {Path.GetFileName(perfil.RutaFondo)}";
+                ReemplazoFondoActivo = perfil.ReemplazoFondoActivo && ModeloIaCargado;
+            }
+            else
+            {
+                TipoFondoSeleccionado = TipoFondo.Ninguno;
+                RutaFondoSeleccionado = null;
+                NombreFondoActual = "Ningún fondo seleccionado";
+                ReemplazoFondoActivo = false;
+            }
+        }
+        finally
+        {
+            _cargandoPerfil = false;
+        }
+    }
+
+    private void ProgramarGuardadoPerfil()
+    {
+        if (_cargandoPerfil)
+            return;
+
+        _timerGuardadoPerfil.Stop();
+        _timerGuardadoPerfil.Start();
+    }
+
+    private void GuardarPerfilInmediato()
+    {
+        if (_cargandoPerfil)
+            return;
+
+        var perfil = new PerfilUsuario
+        {
+            NombreUltimaCamara = CamaraSeleccionada?.Nombre,
+            IndiceUltimaCamara = CamaraSeleccionada?.Indice ?? 0,
+            EtiquetaResolucion = ResolucionSeleccionada.Etiqueta,
+            ModoEspejo = ModoEspejo,
+            ReconexionAutomaticaActiva = ReconexionAutomaticaActiva,
+            SuavizadoPielActivo = SuavizadoPielActivo,
+            IntensidadSuavizado = IntensidadSuavizado,
+            ReemplazoFondoActivo = ReemplazoFondoActivo,
+            TipoFondo = TipoFondoSeleccionado,
+            RutaFondo = RutaFondoSeleccionado,
+            UmbralRecorte = UmbralRecorte,
+            SuavizadoBorde = SuavizadoBorde,
+            RutaModeloIa = _rutaModeloActual,
+            PerfilModeloIa = PerfilModeloSeleccionado.Perfil
+        };
+
+        _almacenPerfil.Guardar(perfil);
     }
 
     private void SincronizarEfectos()
@@ -273,6 +478,7 @@ public partial class MainViewModel : ObservableObject
             return;
 
         CargarModeloDesdeRuta(ruta, PerfilModeloSeleccionado.Perfil);
+        ProgramarGuardadoPerfil();
     }
 
     [RelayCommand]
@@ -292,6 +498,7 @@ public partial class MainViewModel : ObservableObject
         }
 
         SincronizarEfectos();
+        ProgramarGuardadoPerfil();
     }
 
     [RelayCommand]
@@ -311,6 +518,7 @@ public partial class MainViewModel : ObservableObject
         }
 
         SincronizarEfectos();
+        ProgramarGuardadoPerfil();
     }
 
     [RelayCommand]
@@ -321,6 +529,64 @@ public partial class MainViewModel : ObservableObject
         RutaFondoSeleccionado = null;
         NombreFondoActual = "Ningún fondo seleccionado";
         SincronizarEfectos();
+        ProgramarGuardadoPerfil();
+    }
+
+    [RelayCommand]
+    private void CapturarFoto()
+    {
+        byte[] copiaBgr;
+        int ancho;
+        int alto;
+        int stride;
+
+        lock (_bufferLock)
+        {
+            if (!EstaActiva || _stagingAncho <= 0 || _stagingAlto <= 0 || _bufferProcesado.Length == 0)
+            {
+                EstadoSistema = "Inicia la cámara primero para tomar una captura";
+                return;
+            }
+
+            ancho = _stagingAncho;
+            alto = _stagingAlto;
+            stride = _stagingStride;
+            copiaBgr = new byte[_bufferProcesado.Length];
+            Buffer.BlockCopy(_bufferProcesado, 0, copiaBgr, 0, copiaBgr.Length);
+        }
+
+        var nombreSugerido = $"CamaraChanchan_{DateTime.Now:yyyyMMdd_HHmmss}.png";
+        var rutaDestino = _dialogoArchivos.GuardarCapturaImagen(nombreSugerido);
+        if (string.IsNullOrWhiteSpace(rutaDestino))
+            return;
+
+        try
+        {
+            var bitmap = BitmapSource.Create(
+                ancho,
+                alto,
+                96,
+                96,
+                PixelFormats.Bgr24,
+                null,
+                copiaBgr,
+                stride);
+
+            BitmapEncoder encoder = Path.GetExtension(rutaDestino).ToLowerInvariant() is ".jpg" or ".jpeg"
+                ? new JpegBitmapEncoder { QualityLevel = 95 }
+                : new PngBitmapEncoder();
+
+            encoder.Frames.Add(BitmapFrame.Create(bitmap));
+
+            using var archivo = new FileStream(rutaDestino, FileMode.Create, FileAccess.Write);
+            encoder.Save(archivo);
+
+            EstadoSistema = $"Captura guardada: {Path.GetFileName(rutaDestino)}";
+        }
+        catch (Exception ex)
+        {
+            EstadoSistema = $"No se pudo guardar la captura: {ex.Message}";
+        }
     }
 
     [RelayCommand]
@@ -332,6 +598,7 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void RefrescarCamaras()
     {
+        var nombreAnterior = CamaraSeleccionada?.Nombre;
         var indiceAnterior = CamaraSeleccionada?.Indice;
         Camaras.Clear();
 
@@ -340,7 +607,10 @@ public partial class MainViewModel : ObservableObject
             Camaras.Add(dispositivo);
         }
 
-        CamaraSeleccionada = Camaras.FirstOrDefault(c => c.Indice == indiceAnterior)
+        CamaraSeleccionada = (!string.IsNullOrWhiteSpace(nombreAnterior)
+                                ? Camaras.FirstOrDefault(c => string.Equals(c.Nombre, nombreAnterior, StringComparison.OrdinalIgnoreCase))
+                                : null)
+                             ?? Camaras.FirstOrDefault(c => c.Indice == indiceAnterior)
                              ?? Camaras.FirstOrDefault();
 
         if (Camaras.Count == 0)
@@ -353,8 +623,10 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     private async Task AlternarCamaraAsync()
     {
-        if (EstaActiva)
+        if (EstaActiva || EstaReintentando)
         {
+            _usuarioDetuvoManualmente = true;
+            CancelarReconexion();
             await _capturador.DetenerAsync();
             return;
         }
@@ -364,6 +636,12 @@ public partial class MainViewModel : ObservableObject
             EstadoSistema = "Selecciona primero una cámara física";
             return;
         }
+
+        _usuarioDetuvoManualmente = false;
+        CancelarReconexion();
+
+        _nombreCamaraReconexion = CamaraSeleccionada.Nombre;
+        _indiceCamaraReconexion = CamaraSeleccionada.Indice;
 
         await _capturador.IniciarAsync(CamaraSeleccionada.Indice, ResolucionSeleccionada);
     }
@@ -377,32 +655,209 @@ public partial class MainViewModel : ObservableObject
         }
     }
 
+    private void IniciarReconexionAutomatica(EstadoCamara motivo)
+    {
+        if (_usuarioDetuvoManualmente || !ReconexionAutomaticaActiva)
+            return;
+
+        if (EstaReintentando)
+            return;
+
+        CancelarReconexion();
+        var cts = new CancellationTokenSource();
+        _reconexionCts = cts;
+        EstaReintentando = true;
+
+        _ = EjecutarBucleReconexionAsync(motivo, cts.Token);
+    }
+
+    private async Task EjecutarBucleReconexionAsync(EstadoCamara motivoInicial, CancellationToken ct)
+    {
+        var motivoTexto = motivoInicial == EstadoCamara.Ocupada
+            ? "Cámara ocupada por otra app"
+            : "Cámara desconectada";
+
+        var intento = 0;
+
+        try
+        {
+            while (!ct.IsCancellationRequested)
+            {
+                intento++;
+
+                for (var seg = 3; seg >= 1; seg--)
+                {
+                    if (ct.IsCancellationRequested)
+                        return;
+
+                    MensajeOverlay = $"{motivoTexto} — Reintentando en {seg}s...";
+                    EstadoSistema = $"Reconexión automática (intento {intento}) · Libera o reconecta tu cámara";
+                    await Task.Delay(1000, ct);
+                }
+
+                if (ct.IsCancellationRequested)
+                    return;
+
+                MensajeOverlay = $"Reconectando cámara (intento {intento})...";
+
+                var dispositivos = _capturador.ListarDispositivos();
+                var objetivo = (!string.IsNullOrWhiteSpace(_nombreCamaraReconexion)
+                                    ? dispositivos.FirstOrDefault(d => string.Equals(d.Nombre, _nombreCamaraReconexion, StringComparison.OrdinalIgnoreCase))
+                                    : null)
+                               ?? dispositivos.FirstOrDefault(d => d.Indice == _indiceCamaraReconexion)
+                               ?? dispositivos.FirstOrDefault();
+
+                if (objetivo is null)
+                    continue;
+
+                RefrescarCamaras();
+                CamaraSeleccionada = Camaras.FirstOrDefault(c => c.Indice == objetivo.Indice) ?? CamaraSeleccionada;
+
+                var exito = await _capturador.IniciarAsync(objetivo.Indice, ResolucionSeleccionada, ct);
+                if (exito)
+                {
+                    CancelarReconexion();
+                    return;
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Cancelación limpia por el usuario o al cerrar la app.
+        }
+        finally
+        {
+            if (ct.IsCancellationRequested)
+            {
+                EstaReintentando = false;
+            }
+        }
+    }
+
+    private void CancelarReconexion()
+    {
+        if (_reconexionCts is not null)
+        {
+            try
+            {
+                _reconexionCts.Cancel();
+            }
+            catch
+            {
+                // Ignorar si ya fue cancelado.
+            }
+
+            _reconexionCts.Dispose();
+            _reconexionCts = null;
+        }
+
+        EstaReintentando = false;
+    }
+
     private void OnFotogramaCapturado(FotogramaVideo fotograma)
     {
         var cuadroFinal = _pipeline.Procesar(fotograma);
 
+        // La cámara virtual siempre recibe la señal procesada completa (sin comparador ni espejo)
         if (_salidaVirtual.EstaActiva)
         {
             _salidaVirtual.PublicarFotograma(cuadroFinal);
         }
 
+        var usarComparador = ComparadorActivo;
+        var posComparador = PosicionComparador;
+        var espejoActivo = ModoEspejo;
+
         lock (_bufferLock)
         {
-            if (_bufferStaging.Length != cuadroFinal.DatosBgr24.Length)
+            var totalBytes = cuadroFinal.DatosBgr24.Length;
+            if (_bufferProcesado.Length != totalBytes)
             {
-                _bufferStaging = new byte[cuadroFinal.DatosBgr24.Length];
+                _bufferProcesado = new byte[totalBytes];
             }
 
-            Buffer.BlockCopy(cuadroFinal.DatosBgr24, 0, _bufferStaging, 0, cuadroFinal.DatosBgr24.Length);
+            Buffer.BlockCopy(cuadroFinal.DatosBgr24, 0, _bufferProcesado, 0, totalBytes);
             _stagingAncho = cuadroFinal.Ancho;
             _stagingAlto = cuadroFinal.Alto;
             _stagingStride = cuadroFinal.Stride;
+
+            if (usarComparador && fotograma.DatosBgr24.Length == totalBytes)
+            {
+                if (_bufferComparador.Length != totalBytes)
+                {
+                    _bufferComparador = new byte[totalBytes];
+                }
+
+                ComponerComparadorAntesDespues(
+                    fotograma.DatosBgr24,
+                    cuadroFinal.DatosBgr24,
+                    _bufferComparador,
+                    cuadroFinal.Ancho,
+                    cuadroFinal.Alto,
+                    cuadroFinal.Stride,
+                    posComparador,
+                    espejoActivo);
+
+                _renderUsarComparador = true;
+            }
+            else
+            {
+                _renderUsarComparador = false;
+            }
         }
 
         if (Interlocked.Exchange(ref _renderPendiente, 1) == 0)
         {
             Application.Current?.Dispatcher.BeginInvoke(DispatcherPriority.Render, RenderizarCuadro);
         }
+    }
+
+    private static void ComponerComparadorAntesDespues(
+        byte[] original,
+        byte[] procesado,
+        byte[] destino,
+        int ancho,
+        int alto,
+        int stride,
+        int porcentajeIzquierda,
+        bool espejoHorizontal)
+    {
+        var pct = Math.Clamp(porcentajeIzquierda, 0, 100);
+        var corteVisual = (int)Math.Round(ancho * (pct / 100.0));
+        var corteX = espejoHorizontal ? (ancho - corteVisual) : corteVisual;
+        var bytesIzquierda = Math.Clamp(corteX, 0, ancho) * 3;
+        var bytesDerecha = Math.Max(0, (ancho * 3) - bytesIzquierda);
+
+        // Si no hay espejo: izquierda = original, derecha = procesado.
+        // Si hay espejo (ScaleX = -1): derecha del buffer se ve a la izquierda en pantalla (original).
+        var fuenteIzquierda = espejoHorizontal ? procesado : original;
+        var fuenteDerecha = espejoHorizontal ? original : procesado;
+
+        var lineaX = Math.Clamp(corteX, 1, Math.Max(1, ancho - 2));
+
+        Parallel.For(0, alto, y =>
+        {
+            var inicioFila = y * stride;
+
+            if (bytesIzquierda > 0)
+            {
+                Buffer.BlockCopy(fuenteIzquierda, inicioFila, destino, inicioFila, bytesIzquierda);
+            }
+
+            if (bytesDerecha > 0)
+            {
+                Buffer.BlockCopy(fuenteDerecha, inicioFila + bytesIzquierda, destino, inicioFila + bytesIzquierda, bytesDerecha);
+            }
+
+            // Línea divisoria verde esmeralda (#10B981 en formato BGR: 129, 185, 16)
+            for (var dx = -1; dx <= 1; dx++)
+            {
+                var idx = inicioFila + ((lineaX + dx) * 3);
+                destino[idx] = 129;
+                destino[idx + 1] = 185;
+                destino[idx + 2] = 16;
+            }
+        });
     }
 
     private void RenderizarCuadro()
@@ -414,7 +869,8 @@ public partial class MainViewModel : ObservableObject
 
         lock (_bufferLock)
         {
-            if (_stagingAncho <= 0 || _stagingAlto <= 0 || _bufferStaging.Length == 0)
+            var origen = _renderUsarComparador ? _bufferComparador : _bufferProcesado;
+            if (_stagingAncho <= 0 || _stagingAlto <= 0 || origen.Length == 0)
                 return;
 
             if (ImagenVistaPrevia is null ||
@@ -431,7 +887,7 @@ public partial class MainViewModel : ObservableObject
             }
 
             var rect = new Int32Rect(0, 0, _stagingAncho, _stagingAlto);
-            ImagenVistaPrevia.WritePixels(rect, _bufferStaging, _stagingStride, 0);
+            ImagenVistaPrevia.WritePixels(rect, origen, _stagingStride, 0);
         }
     }
 
@@ -443,24 +899,32 @@ public partial class MainViewModel : ObservableObject
             EstaActiva = estado == EstadoCamara.Activa;
             MostrarAvisoEstado = estado != EstadoCamara.Activa;
 
-            if (estado != EstadoCamara.Activa)
+            if (estado == EstadoCamara.Activa)
             {
-                ImagenVistaPrevia = null;
-                TextoFps = "0.0";
-                MensajeOverlay = estado switch
-                {
-                    EstadoCamara.Iniciando => "Iniciando señal de cámara...",
-                    EstadoCamara.Ocupada => "Cámara ocupada por otra aplicación",
-                    EstadoCamara.Desconectada => "Cámara desconectada",
-                    _ => "Cámara detenida"
-                };
+                CancelarReconexion();
+                return;
+            }
+
+            ImagenVistaPrevia = null;
+            TextoFps = "0.0";
+            MensajeOverlay = estado switch
+            {
+                EstadoCamara.Iniciando => "Iniciando señal de cámara...",
+                EstadoCamara.Ocupada => "Cámara ocupada por otra aplicación",
+                EstadoCamara.Desconectada => "Cámara desconectada",
+                _ => "Cámara detenida"
+            };
+
+            if (estado is EstadoCamara.Ocupada or EstadoCamara.Desconectada)
+            {
+                IniciarReconexionAutomatica(estado);
             }
         });
     }
 
     private void OnEstadoCamaraVirtualCambiado(
-         CamaraChanchan.Core.Enums.EstadoCamaraVirtual estado,
-         string mensaje)
+        CamaraChanchan.Core.Enums.EstadoCamaraVirtual estado,
+        string mensaje)
     {
         Application.Current?.Dispatcher.BeginInvoke(() =>
         {
